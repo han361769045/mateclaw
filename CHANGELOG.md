@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- Workspace owners and administrators can assign a customer or an individual GSCM inquiry to a salesperson and optionally a buyer in the RFQ workbench. An exact inquiry-number rule takes precedence over the customer rule. Adapter 0.5.1 reads the saved assignments on each collection cycle. A salesperson can choose the buyer when handing off an inquiry. Flyway V206 stores the assignments and allows the buyer to remain unset until handoff.
+- Added a personal GSCM RFQ workbench with new-inquiry subscriptions, purchasing handoff, supplier history, sales drafts and separate portal authorization. The 0.5.0 adapter discovers new inquiries and rounds; two workspace employees support sales and purchasing.
+- GSCM adapter 0.4.0 adds a workstation command to open an inquiry by its customer-facing number, read its material lines and download available customer attachments with their line references.
+
+- GSCM adapter 0.3.0 queries open Vendor Quotation from the signed-in Simplified Chinese portal homepage and read the JSON returned by the portal’s own inquiry-list request. The adapter checks the number of distinct inquiries against the filtered API total before marking a query complete.
+- Added a GSCM inquiry adapter that reuses one company portal session. Sales staff can renew the shared login and use their own MateClaw accounts to read assigned inquiries. Each query reads up to five pages and reports its coverage.
+- GSCM adapter 0.2.0 can refresh an idle, recognized inquiry list to let portal SSO renew the session. When an employee must sign in, it can notify the sales team through a WeCom group or a company email address and remember successful delivery across restarts.
+- The web console and desktop app support a custom name and PNG logo through `BRAND_NAME` and `BRAND_LOGO_FILE` in `.env`.
+- The remote desktop edition opens with an empty server address on first launch. Use **Switch Server…** to edit the saved address, or change it directly after a failed connection.
+- Added a GitLab release pipeline for single-host Compose deployments. A push to `main` builds the server and SearXNG images and deploys both at the same commit SHA.
+
 ## 3.1.0 — 2026-11-19
 
 Changes after v3.0.0:

@@ -11,7 +11,8 @@ import 'element-plus/dist/index.css'
 import App from './App.vue'
 import router from './router'
 import './assets/main.css'
-import { i18n, initializeLocale } from './i18n'
+import { brandingKey, loadBranding } from './branding'
+import { i18n, initializeLocale, setBrandName } from './i18n'
 
 // Note: the heavy <model-viewer> Web Component is no longer imported here. It is
 // lazy-registered on demand (see src/utils/lazyModelViewer.ts) the first time a
@@ -19,10 +20,14 @@ import { i18n, initializeLocale } from './i18n'
 // Vue's compiler still treats <model-viewer> as a custom element via vite.config.ts.
 
 async function bootstrap() {
-  await initializeLocale()
+  const [brand] = await Promise.all([loadBranding(), initializeLocale()])
+  setBrandName(brand.name)
+  const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]')
+  if (icon) icon.href = brand.faviconUrl
 
   const app = createApp(App)
 
+  app.provide(brandingKey, brand)
   app.use(createPinia())
   app.use(router)
   app.use(i18n)

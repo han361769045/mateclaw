@@ -85,6 +85,7 @@ mateclaw-server/src/main/resources/static/
 mateclaw-server/data/
 .sessions/
 /data/
+/volumes/
 
 # VitePress build output and cache (do not commit)
 docs/.vitepress/cache/

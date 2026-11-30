@@ -1,0 +1,75 @@
+# Shell runner: install docker with buildx, tar and OpenSSH on the runner.
+# Docker executor: provide an accessible Docker daemon for the build job.
+default:
+  image: docker:29-cli
+
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "main"'
+    - when: never
+
+stages:
+  - build
+  - deploy
+
+variables:
+  TARGET_PLATFORM: "linux/amd64"
+  MATECLAW_DEPLOY_ROOT: "/opt/mateclaw"
+
+build_images:
+  stage: build
+  script:
+    - |
+      set -eu
+      umask 077
+      DOCKER_CONFIG=$(mktemp -d)
+      export DOCKER_CONFIG
+      trap 'rm -rf "$DOCKER_CONFIG"' EXIT
+      printf '%s\n' "$CI_REGISTRY_PASSWORD" |
+        docker login --username "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+
+      docker buildx build --push --platform "$TARGET_PLATFORM" \
+        --build-arg "MAVEN_FLAGS=${MAVEN_FLAGS:-}" \
+        --tag "$CI_REGISTRY_IMAGE/server:$CI_COMMIT_SHA" \
+        --file mateclaw-server/Dockerfile .
+      docker buildx build --push --platform "$TARGET_PLATFORM" \
+        --tag "$CI_REGISTRY_IMAGE/searxng:$CI_COMMIT_SHA" \
+        docker/searxng
+
+deploy_production:
+  stage: deploy
+  needs: [build_images]
+  environment: production
+  resource_group: production
+  script:
+    - |
+      set -eu
+      : "${DEPLOY_TARGET:?Set DEPLOY_TARGET to user@host}"
+      : "${SSH_PRIVATE_KEY:?Set SSH_PRIVATE_KEY as a file variable}"
+      : "${SSH_KNOWN_HOSTS:?Set SSH_KNOWN_HOSTS as a file variable}"
+      umask 077
+      work_dir=$(mktemp -d)
+      trap 'rm -rf "$work_dir"' EXIT
+      cp "$SSH_PRIVATE_KEY" "$work_dir/key"
+      cp "$SSH_KNOWN_HOSTS" "$work_dir/known_hosts"
+      chmod 600 "$work_dir/key"
+
+      remote() {
+        ssh -T -F /dev/null -o BatchMode=yes -o IdentitiesOnly=yes \
+          -o StrictHostKeyChecking=yes -o GlobalKnownHostsFile=/dev/null \
+          -o "UserKnownHostsFile=$work_dir/known_hosts" \
+          -i "$work_dir/key" -- "$DEPLOY_TARGET" "$@"
+      }
+
+      case "$MATECLAW_DEPLOY_ROOT" in
+        /|*[!A-Za-z0-9_./-]*|*/../*|*/..) echo "Invalid MATECLAW_DEPLOY_ROOT" >&2; exit 1 ;;
+        /*) ;;
+        *) echo "MATECLAW_DEPLOY_ROOT must be an absolute path" >&2; exit 1 ;;
+      esac
+      release_dir="$MATECLAW_DEPLOY_ROOT/releases/$CI_PIPELINE_ID-$CI_JOB_ID"
+      COPYFILE_DISABLE=1 tar -cf "$work_dir/release.tar" \
+        compose.yml deploy/release.sh deploy/compose.images.yml \
+        docker/postgres/init/10-app-role.sh
+      remote "umask 077 && mkdir -p '$release_dir' && umask 022 && tar -xf - -C '$release_dir'" \
+        < "$work_dir/release.tar"
+      remote "MATECLAW_DEPLOY_ROOT='$MATECLAW_DEPLOY_ROOT' sh '$release_dir/deploy/release.sh' '$CI_REGISTRY_IMAGE' '$CI_COMMIT_SHA'"

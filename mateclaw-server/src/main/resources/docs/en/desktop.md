@@ -64,9 +64,9 @@ The desktop reaches its backend in one of two ways:
 - **Local (`local`)** — launches the embedded JRE 21 + server JAR and runs a full backend on this machine (default, works out of the box).
 - **Remote (`remote`)** — skips the local backend and connects directly to your centrally deployed remote server; all API / SSE point at it.
 
-**First-run connection chooser.** The first launch (no mode chosen yet) shows a connection chooser; picking "remote" lets you enter the server URL, which is normalized (auto-prefixes `https://`, strips a trailing slash, validates http(s)). The choice is remembered for next time.
+**First connection.** On first launch, the remote edition opens the connection form with an empty address field. Enter the domain or full HTTP(S) URL of your MateClaw deployment and click **连接** (Connect). A bare domain uses HTTPS. The app remembers the address for the next launch. In the full edition, choose **连接远程** (Connect to a remote server) to open the same form.
 
-**Multi-server & switching.** A successfully connected remote server is recorded in a "recently used" list (de-duped by URL, up to 8). The **"Switch Server"** menu re-opens the chooser anytime to move to another server.
+**Change the server address.** Open **File → Switch Server…** on Windows or **MateClaw → Switch Server…** on macOS. Edit the saved address and click **连接** (Connect), or select a recent address. If the old server is unreachable or the connection times out, click **修改服务器地址** (Change server address) on the error screen.
 
 **Self-signed intranet certs.** Self-signed certificates are accepted only for hosts the user **explicitly trusts** — scoped to the active remote address (`trustedCertHosts`), not a blanket bypass; unknown hosts are rejected. This suits the self-signed certs common on enterprise intranets.
 
@@ -257,7 +257,9 @@ Logs, workspace files, skill scripts, wiki content all live alongside the databa
 
 ## Environment variables
 
-The desktop app reads env vars the same way the standalone backend does. But there's an easier way: **configure everything through the Settings page** after launch. API keys go into the encrypted `mate_model_provider` table and stay there.
+Set `BRAND_NAME` and `BRAND_LOGO_FILE` in the repository root `.env` on the build machine to customize the desktop app name and icon. Use a square PNG (1024×1024 recommended), for example `BRAND_LOGO_FILE=branding/company-logo.png`. Run `pnpm package:mac:remote` or `pnpm package:win:remote` from `mateclaw-desktop/` to build a new installer. Empty values use the default branding.
+
+Manage model API keys on the Settings page after launch.
 
 ---
 

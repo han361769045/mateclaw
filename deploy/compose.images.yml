@@ -1,0 +1,8 @@
+# Merge with the root compose.yml for production; CI builds these two images.
+services:
+  mateclaw-server:
+    image: ${MATECLAW_IMAGE:?Release must specify the MateClaw image}
+    environment:
+      MATECLAW_PUBLIC_BASE_URL: ${MATECLAW_PUBLIC_BASE_URL:-}
+  searxng:
+    image: ${SEARXNG_IMAGE:?Release must specify the SearXNG image}

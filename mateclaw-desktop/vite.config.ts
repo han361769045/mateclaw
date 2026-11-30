@@ -3,7 +3,7 @@ import vue from '@vitejs/plugin-vue'
 import electron from 'vite-plugin-electron'
 import renderer from 'vite-plugin-electron-renderer'
 import { resolve } from 'path'
-import { brandingPlugin } from './scripts/branding.cjs'
+import { brandingPlugin, loadBrandConfig } from './scripts/branding.cjs'
 
 export default defineConfig(({ command }) => {
   const isServe = command === 'serve'
@@ -13,6 +13,7 @@ export default defineConfig(({ command }) => {
   // as the electron main/preload builds so brand strings are replaced
   // everywhere without touching source code.
   const brand = brandingPlugin()
+  const { logoPath } = loadBrandConfig(__dirname)
 
   return {
     plugins: [
@@ -20,7 +21,7 @@ export default defineConfig(({ command }) => {
       // White-label branding: replaces "MateClaw" with the configured brand
       // name at build time. Source code stays untouched. Configure via
       // branding.config.json or BRAND_* env vars.
-      brand,
+      brandingPlugin({ renderer: true }),
       electron([
         {
           entry: 'electron/main/index.ts',
@@ -29,6 +30,9 @@ export default defineConfig(({ command }) => {
           },
           vite: {
             plugins: [brand],
+            define: {
+              __DEV_LOGO_FILE__: JSON.stringify(logoPath ? (isServe ? logoPath : '../../dist/logo/mateclaw_logo_s.png') : ''),
+            },
             build: {
               sourcemap: isServe,
               minify: isBuild,

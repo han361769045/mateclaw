@@ -35,7 +35,7 @@ function archList(defaultArchs) {
 
 // Derive a short slug from the brand name for artifact file names.
 // "MyAI" → "MyAI", "Cool App" → "Cool_App"
-const brandSlug = brand.name.replace(/\s+/g, '_')
+const brandSlug = brand.name.replace(/[<>:"/\\|?*\s\u0000-\u001f]+/g, '_')
 
 // Parse GitHub URL for publish config (owner/repo)
 let githubOwner = 'matevip'
@@ -77,6 +77,7 @@ const config = {
             from: 'resources/app.jar',
             to: 'app.jar',
           },
+          ...(brand.logoPath ? [{ from: brand.logoPath, to: 'brand.png' }] : []),
         ]
       : [],
 
@@ -86,7 +87,7 @@ const config = {
       { target: 'dmg', arch: archList(['arm64', 'x64']) },
       { target: 'zip', arch: archList(['arm64', 'x64']) },
     ],
-    icon: 'build/icon.icns',
+    icon: brand.logoPath || 'build/icon.icns',
     hardenedRuntime: true,
     gatekeeperAssess: false,
     entitlements: 'build/entitlements.mac.plist',
@@ -108,7 +109,7 @@ const config = {
 
   win: {
     target: archList(['x64', 'arm64']).map((arch) => ({ target: 'nsis', arch })),
-    icon: 'build/icon.ico',
+    icon: brand.logoPath || 'build/icon.ico',
     artifactName:
       mode === 'remote'
         ? `${brandSlug}_Remote_${'$'}{version}_${'$'}{arch}_Setup.${'$'}{ext}`
@@ -120,16 +121,19 @@ const config = {
     perMachine: false,
     allowToChangeInstallationDirectory: true,
     deleteAppDataOnUninstall: false,
-    installerIcon: 'build/icon.ico',
-    uninstallerIcon: 'build/icon.ico',
-    installerHeaderIcon: 'build/icon.ico',
+    // With a custom PNG, NSIS uses the ICO generated from win.icon.
+    ...(brand.logoPath ? {} : {
+      installerIcon: 'build/icon.ico',
+      uninstallerIcon: 'build/icon.ico',
+      installerHeaderIcon: 'build/icon.ico',
+    }),
     createDesktopShortcut: true,
     createStartMenuShortcut: true,
   },
 
   linux: {
     target: ['AppImage'],
-    icon: 'build/icon.png',
+    icon: brand.logoPath || 'build/icon.png',
     category: 'Utility',
     artifactName:
       mode === 'remote'

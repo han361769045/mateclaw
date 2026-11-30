@@ -14,6 +14,7 @@
 </template>
 
 <script setup lang="ts">
+import { useBranding } from '@/branding'
 import { computed, onBeforeUnmount, watch } from 'vue'
 import { VueMonacoEditor, loader } from '@guolao/vue-monaco-editor'
 // Precise imports replace `import * as monaco from 'monaco-editor'` — the
@@ -103,10 +104,11 @@ const editorOptions = {
 // validation for the structural fields. Rendered from the same shape
 // the backend WorkflowSchemaValidator enforces; modes are an enum so
 // typos like "sequencial" surface as a marker before compile.
+const brand = useBranding()
 const WORKFLOW_SCHEMA = {
   $id: 'mateclaw://workflow.schema.json',
   $schema: 'http://json-schema.org/draft-07/schema#',
-  title: 'MateClaw Workflow',
+  title: `${brand.name} Workflow`,
   type: 'object',
   required: ['steps'],
   properties: {

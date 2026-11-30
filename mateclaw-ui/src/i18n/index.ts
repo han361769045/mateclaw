@@ -36,6 +36,13 @@ export const i18n = createI18n({
   messageCompiler: safeMessageCompiler,
 })
 
+// A message function keeps characters in the configured name literal, including @ and braces.
+export function setBrandName(name: string) {
+  for (const locale of ['zh-CN', 'en-US'] as const) {
+    i18n.global.mergeLocaleMessage(locale, { brandName: () => name })
+  }
+}
+
 const loadedLocales = new Set<AppLocale>()
 
 // Each locale dictionary is ~78KB. Splitting them into their own chunks keeps
@@ -46,7 +53,7 @@ async function loadLocaleMessages(locale: AppLocale) {
   const messages = locale === 'zh-CN'
     ? (await import('./locales/zh-CN')).default
     : (await import('./locales/en-US')).default
-  i18n.global.setLocaleMessage(locale, messages)
+  i18n.global.mergeLocaleMessage(locale, messages)
   loadedLocales.add(locale)
 }
 

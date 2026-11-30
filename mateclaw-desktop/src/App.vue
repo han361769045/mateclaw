@@ -197,14 +197,13 @@ async function connectRemote(url?: string) {
   const target = (url ?? remoteUrlInput.value).trim()
   if (!target || !window.mateClawAPI) return
   remoteUrlInput.value = target
+  connectionMode.value = 'remote'
   const r = await window.mateClawAPI.useRemoteConnection(target)
   if (!r.ok) {
     testResult.value = { ok: false, msg: describeConnError(r) }
     return
   }
-  connectionMode.value = 'remote'
   testResult.value = null
-  status.value = 'starting'
 }
 
 onMounted(async () => {
@@ -222,7 +221,7 @@ onMounted(async () => {
       if (s === 'choose') {
         status.value = 'connection-select'
       } else if (s === 'ready') {
-        handleBackendReady()
+        if (connectionMode.value) handleBackendReady()
       } else {
         status.value = s as typeof status.value
       }
@@ -242,7 +241,7 @@ onMounted(async () => {
       // Remote (lite) builds: skip the mode chooser, go straight to the
       // remote server form — the "local" option is not available.
       if (buildMode.value === 'remote') {
-        if (cfg.forceChoose || !cfg.mode || cfg.mode === 'local') {
+        if (cfg.forceChoose || cfg.mode !== 'remote' || !cfg.remoteUrl) {
           status.value = 'connection-select'
           connView.value = 'remote-form'
         } else {
@@ -284,6 +283,10 @@ function handleRestart() {
   status.value = 'restarting'
   errorMessage.value = ''
   window.mateClawAPI?.restartBackend()
+}
+
+function changeServer() {
+  window.mateClawAPI?.switchServer()
 }
 
 function createParticles() {
@@ -370,7 +373,8 @@ function createParticles() {
               class="conn-input"
               v-model.trim="remoteUrlInput"
               type="text"
-              placeholder="https://server.example.com"
+              aria-label="服务器地址"
+              placeholder="请输入服务器地址"
               spellcheck="false"
               autocapitalize="off"
               @keyup.enter="connectRemote()"
@@ -392,7 +396,7 @@ function createParticles() {
               >{{ s.url }}</button>
             </div>
             <div class="conn-actions">
-              <button class="conn-btn ghost" @click="backToChoose">返回</button>
+              <button v-if="buildMode === 'local'" class="conn-btn ghost" @click="backToChoose">返回</button>
               <button
                 class="conn-btn ghost"
                 :disabled="testing || !remoteUrlInput"
@@ -543,6 +547,11 @@ function createParticles() {
           </svg>
           Restart
         </button>
+        <button
+          v-if="(status === 'crashed' || status === 'timeout') && (buildMode === 'remote' || connectionMode === 'remote')"
+          class="retry-btn"
+          @click="changeServer"
+        >修改服务器地址</button>
       </div>
     </div>
 

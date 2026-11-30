@@ -17,6 +17,7 @@ mateclaw-desktop
 
 # Data and logs
 data
+volumes
 *.log
 
 # Misc

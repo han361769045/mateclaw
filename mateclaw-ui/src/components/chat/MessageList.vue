@@ -8,13 +8,13 @@
     <div ref="contentRef" class="message-list-content">
       <!-- 空状态 -->
       <div v-if="messages.length === 0 && !loading" class="empty-state">
-        <slot name="empty" :title="title" :subtitle="subtitle" :suggestions="suggestions">
+        <slot name="empty" :title="title ?? brand.name" :subtitle="subtitle" :suggestions="suggestions">
           <div class="welcome-screen">
             <div class="welcome-logo">
               <div class="welcome-logo__glow"></div>
-              <img src="/logo/mateclaw_logo_s.png" alt="MateClaw" class="welcome-logo__icon" />
+              <img :src="brand.logoUrl" :alt="brand.name" class="welcome-logo__icon" />
             </div>
-            <h2 class="welcome-title">Mate<span class="welcome-title-highlight">Claw</span></h2>
+            <h2 class="welcome-title"><BrandName /></h2>
             <p class="welcome-subtitle">{{ subtitle }}</p>
             <div v-if="suggestions.length" class="welcome-suggestions">
               <button
@@ -140,13 +140,14 @@
 </template>
 
 <script setup lang="ts">
+import { useBranding } from '@/branding'
+import BrandName from '@/components/common/BrandName.vue'
 import { useAnswerQuote } from '@/composables/useAnswerQuote'
 import type { AnswerQuote } from '@/utils/answerQuote'
 import { computed, ref, watch, nextTick, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ArrowDown, ChatDotRound, DataLine, EditPen, Monitor, Right } from '@element-plus/icons-vue'
 
-const { t } = useI18n()
 import MessageBubble from './MessageBubble.vue'
 import CompressionSummary from './CompressionSummary.vue'
 import TeamAnnouncePanel from './TeamAnnouncePanel.vue'
@@ -157,6 +158,9 @@ import { assembleTeamRunTimeline, type TeamRunTimelineItem } from '@/composables
 import type { TeamRun, TeamRunTask } from '@/api'
 import type { TeamRunRoute } from '@/components/team-run/teamRunPresentation'
 import type { Message } from '@/types'
+
+const brand = useBranding()
+const { t } = useI18n()
 
 interface Props {
   /** 消息列表 */
@@ -192,7 +196,6 @@ const props = withDefaults(defineProps<Props>(), {
   loading: false,
   assistantIcon: '🤖',
   userIcon: 'U',
-  title: 'MateClaw',
   subtitle: '',
   suggestions: () => [],
   autoScroll: true,
@@ -455,10 +458,6 @@ onUnmounted(() => {
   color: var(--mc-text-primary, #1e293b);
   margin: 0 0 8px;
   letter-spacing: -0.02em;
-}
-
-.welcome-title-highlight {
-  color: var(--mc-primary);
 }
 
 .welcome-subtitle {

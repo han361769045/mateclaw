@@ -1,0 +1,21 @@
+{
+  "name": "mateclaw-gscm-rfq",
+  "version": "0.5.1",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "packageManager": "pnpm@10.14.0",
+  "scripts": {
+    "start": "node cli.mjs",
+    "workflow": "node cli.mjs workflow",
+    "test": "node --test *.test.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "jose": "6.2.18",
+    "nodemailer": "10.6.1",
+    "playwright-core": "1.62.1"
+  }
+}

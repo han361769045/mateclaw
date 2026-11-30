@@ -23,7 +23,7 @@
           :conversation-id="message.conversationId"
           :show-followup-mark="isFollowupTurn"
         >
-          <img src="/logo/mateclaw_logo_s.png" alt="" class="avatar-logo" />
+          <img :src="brand.logoUrl" alt="" class="avatar-logo" />
         </GoalAvatarRing>
         <span v-else>{{ avatarIcon }}</span>
       </slot>
@@ -582,6 +582,7 @@
 </template>
 
 <script setup lang="ts">
+import { useBranding } from '@/branding'
 import { computed, ref, watch, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { mcToast } from '@/composables/useMcToast'
@@ -628,6 +629,7 @@ import type { BrowserAction } from './BrowserTimeline.vue'
 import type { Message, MessageSegment, ChatAttachment, ToolCallMeta, PlanMeta, DelegationNode } from '@/types'
 import type { ChatErrorInfo } from '@/types/chatError'
 
+const brand = useBranding()
 const { t, locale } = useI18n()
 const { getToolLabel } = useToolLabel()
 const { blobUrls, loadAllImages, loadAllVideos, loadAllAudios, loadAllModels, downloadFile, openImage, getDisplayUrl, revokeAll } = useAuthenticatedAttachment()

@@ -23,6 +23,8 @@ import {
 import { getLocalJwtSecret } from './jwtSecret.mjs'
 import { LocalBridge } from './localBridge'
 
+declare const __DEV_LOGO_FILE__: string
+
 // ─── Constants ───────────────────────────────────────────────────────────────
 
 let BACKEND_PORT = 0
@@ -39,6 +41,7 @@ let javaProcess: ChildProcess | null = null
 let isQuitting = false
 let isUpdating = false
 let backendReady = false
+let healthPoll = 0
 
 // Local-tool tunnel: lets a remote agent operate this machine's files/shell
 // through an authenticated WebSocket back to the backend. The JWT is read from
@@ -225,9 +228,14 @@ async function startJavaBackend(): Promise<void> {
     return
   }
 
-  // Prepare environment variables — inherit current env + override
+  // An embedded JVM needs a real file outside Electron's ASAR archive.
+  const logoFile = app.isPackaged
+    ? join(getResourcesPath(), 'brand.png')
+    : __DEV_LOGO_FILE__ && resolve(__dirname, __DEV_LOGO_FILE__)
   const env = {
     ...process.env,
+    BRAND_NAME: process.env.BRAND_NAME || 'MateClaw',
+    ...(logoFile && existsSync(logoFile) ? { BRAND_LOGO_FILE: logoFile } : {}),
     JWT_SECRET: getLocalJwtSecret(app.getPath('userData'), process.env.JWT_SECRET),
     // Ensure H2 database is stored in userData
     SPRING_DATASOURCE_URL: `jdbc:h2:file:${join(workingDir, 'data', 'mateclaw')};MODE=MySQL;DATABASE_TO_LOWER=TRUE;CASE_INSENSITIVE_IDENTIFIERS=TRUE`,
@@ -273,7 +281,15 @@ async function startJavaBackend(): Promise<void> {
   pollBackendReady()
 }
 
+function requestServerRoot(url: string, onResponse: (response: http.IncomingMessage) => void) {
+  return /^https:/i.test(url)
+    ? https.get(`${url}/`, { agent: insecureAgent }, onResponse)
+    : http.get(`${url}/`, onResponse)
+}
+
 function pollBackendReady(): void {
+  const poll = ++healthPoll
+  const url = BACKEND_URL
   const startTime = Date.now()
 
   sendToWindow('backend:status', 'starting')
@@ -281,7 +297,7 @@ function pollBackendReady(): void {
   let resolved = false
 
   const check = () => {
-    if (isQuitting || resolved) return
+    if (isQuitting || resolved || poll !== healthPoll) return
 
     const elapsed = Date.now() - startTime
     // Remote connections fail fast (server should already be up); the embedded
@@ -299,15 +315,10 @@ function pollBackendReady(): void {
       return
     }
 
-    const isHttps = BACKEND_URL.startsWith('https:')
-    const client = isHttps ? https : http
-    const reqOpts = isHttps ? { agent: insecureAgent } : {}
-    const req = client.get(`${BACKEND_URL}/`, reqOpts, (res) => {
-      if (resolved) return
-      resolved = true
-
-      // Consume response data to free up the socket
+    const req = requestServerRoot(url, (res) => {
       res.resume()
+      if (isQuitting || resolved || poll !== healthPoll) return
+      resolved = true
 
       backendReady = true
       console.log(`[MateClaw] Backend ready (${elapsed}ms, status: ${res.statusCode})`)
@@ -329,11 +340,7 @@ function pollBackendReady(): void {
       setTimeout(check, HEALTH_CHECK_INTERVAL)
     })
 
-    req.setTimeout(3000, () => {
-      req.destroy()
-      if (resolved) return
-      setTimeout(check, HEALTH_CHECK_INTERVAL)
-    })
+    req.setTimeout(3000, () => req.destroy(new Error('timeout')))
   }
 
   check()
@@ -429,10 +436,7 @@ function probeServer(
       return
     }
 
-    const isHttps = normalized.startsWith('https:')
-    const client = isHttps ? https : http
-    const reqOpts = isHttps ? { agent: insecureAgent } : {}
-    const req = client.get(`${normalized}/`, reqOpts, (res) => {
+    const req = requestServerRoot(normalized, (res) => {
       res.resume()
       const status = res.statusCode ?? 0
       // Any non-5xx response means the server is reachable and serving.
@@ -450,6 +454,7 @@ function probeServer(
 // Reload the splash and force the connection chooser (menu "Switch Server").
 function goToConnectionChooser(): void {
   forceChooser = true
+  ++healthPoll
   backendReady = false
   localBridge.stop()
   loadSplash()
@@ -475,7 +480,7 @@ function createWindow(): void {
     minWidth: 900,
     minHeight: 600,
     title: 'MateClaw',
-    icon: join(__dirname, '../../build/icon.png'),
+    icon: join(__dirname, '../../dist/logo/mateclaw_logo_s.png'),
     webPreferences: {
       preload: preloadPath,
       nodeIntegration: false,
@@ -711,7 +716,7 @@ function registerIpcHandlers(): void {
   })
 
   ipcMain.handle('app:navigate-to-app', () => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
+    if (backendReady && !forceChooser && mainWindow && !mainWindow.isDestroyed()) {
       console.log('[MateClaw] Navigating to main application')
       mainWindow.loadURL(BACKEND_URL)
     }
@@ -804,7 +809,7 @@ if (!gotTheLock) {
 // ─── Application Menu ────────────────────────────────────────────────────────
 
 function showAboutDialog(): void {
-  const iconPath = join(__dirname, '../../build/icon.png')
+  const iconPath = join(__dirname, '../../dist/logo/mateclaw_logo_s.png')
   const icon = existsSync(iconPath) ? nativeImage.createFromPath(iconPath) : undefined
 
   dialog.showMessageBox({
@@ -946,9 +951,9 @@ function setupApplicationMenu(): void {
   // ── macOS App Menu ──
   if (isMac) {
     template.push({
-      label: app.name,
+      label: 'MateClaw',
       submenu: [
-        { label: `About ${app.name}`, click: showAboutDialog },
+        { label: 'About MateClaw', click: showAboutDialog },
         { label: 'Check for Updates...', click: menuCheckForUpdates },
         { type: 'separator' },
         { label: 'Switch Server…', click: goToConnectionChooser },
@@ -1037,7 +1042,7 @@ function setupApplicationMenu(): void {
       },
       ...(!isMac ? [
         { type: 'separator' as const },
-        { label: `About ${app.name}`, click: showAboutDialog },
+        { label: 'About MateClaw', click: showAboutDialog },
       ] : []),
     ],
   })

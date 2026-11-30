@@ -23,6 +23,14 @@
 
 ---
 
+## 从 GitLab 发布
+
+推送到 `main` 后，`.gitlab-ci.yml` 会将服务端和 SearXNG 镜像以同一提交 SHA 推送到 GitLab Container Registry，再通过 SSH 部署。生产使用根目录的 `compose.yml`，并通过 `deploy/compose.images.yml` 指定镜像。
+
+将 `main` 设为受保护分支，在 GitLab CI/CD 中配置三个受保护变量。`DEPLOY_TARGET` 填 `user@host`。另两个使用 **File** 类型，`SSH_PRIVATE_KEY` 放部署私钥，`SSH_KNOWN_HOSTS` 放已核验的主机公钥记录。部署用户需要在服务器上使用具备 `read_registry` 权限的凭据登录镜像仓库。生产配置保存在宿主机的 `/opt/mateclaw/.env`。
+
+PostgreSQL 16 与 MateClaw 运行在同一台服务器。`/opt/mateclaw/volumes/postgres_data` 存放数据库，`/opt/mateclaw/volumes/server_data` 存放应用文件。各次发布都挂载这两个宿主目录。首次部署步骤见仓库的 `deploy/README.md`。
+
 ## 三个容器
 
 | 服务 | 镜像 | 作用 | 暴露端口 |
@@ -292,6 +300,10 @@ SearXNG 容器没起来或 JSON 格式被镜像默认 settings 禁用。我们�
 镜像已经装了 `fonts-noto-cjk` 和 `fonts-noto-color-emoji`，不是字体问题。检查前端浏览器 locale。
 
 ---
+
+## 网页名称与 Logo
+
+在部署目录的 `.env` 中设置 `BRAND_NAME` 和 `BRAND_LOGO_FILE=branding/company-logo.png`，将图片放入同目录的 `branding/`。Logo 使用不超过 8 MiB 的方形 PNG。重新创建业务容器并刷新网页即可生效。登录前可通过 `GET /api/v1/settings/branding` 核对服务器读取的名称和图片地址。
 
 ## 升级
 

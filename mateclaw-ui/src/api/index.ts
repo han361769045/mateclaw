@@ -758,6 +758,7 @@ export const settingsApi = {
   get: () => http.get('/settings'),
   update: (data: any) => http.put('/settings', data),
   getLanguage: () => http.get('/settings/language'),
+  getBranding: () => http.get<{ name: string; logoUrl: string | null }>('/settings/branding', { timeout: 3000 }),
   updateLanguage: (language: string) => http.put('/settings/language', { language }),
   // Dedicated endpoint for the multimodal sidecar configuration. The bulk
   // /settings PUT now guards vision/video model ids with non-null checks so

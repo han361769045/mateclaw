@@ -23,6 +23,14 @@ This page covers **requirements, steps, verification, and common gotchas**. For 
 
 ---
 
+## Deploy from GitLab
+
+A push to `main` triggers `.gitlab-ci.yml`. The pipeline publishes the server and SearXNG images to the GitLab Container Registry with the same commit SHA, then deploys them over SSH. Production uses the root `compose.yml` with the image overrides in `deploy/compose.images.yml`.
+
+Protect `main` and configure three protected GitLab CI/CD variables. Set `DEPLOY_TARGET` to `user@host`. Use **File** variables for `SSH_PRIVATE_KEY` (deployment key) and `SSH_KNOWN_HOSTS` (the target's verified host key). The deployment user needs registry access with `read_registry`. Keep the production settings in `/opt/mateclaw/.env` on the host.
+
+PostgreSQL 16 runs on the same host as MateClaw. The database uses `/opt/mateclaw/volumes/postgres_data` and application files use `/opt/mateclaw/volumes/server_data`. Both bind mounts persist across releases. See `deploy/README.md` in the repository for first-time setup.
+
 ## The three containers
 
 | Service | Image | Role | Exposed port |
@@ -292,6 +300,10 @@ SearXNG either isn't up or the image default settings disabled JSON output. Our 
 The image already installs `fonts-noto-cjk` and `fonts-noto-color-emoji`, so this isn't a server-side font issue. Check your frontend browser's locale / font settings.
 
 ---
+
+## Web app name and logo
+
+Set `BRAND_NAME` and `BRAND_LOGO_FILE=branding/company-logo.png` in the deployment directory's `.env`. Put a square PNG of up to 8 MiB in its `branding/` directory. Recreate the application container and refresh the page. The public `GET /api/v1/settings/branding` endpoint returns the configured name and logo URL.
 
 ## Upgrading
 

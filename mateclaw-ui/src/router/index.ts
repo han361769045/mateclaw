@@ -30,6 +30,12 @@ const router = createRouter({
           meta: { title: 'Chat', requiredCapability: 'chat', keepAlive: true },
         },
         {
+          path: 'rfq-workflow',
+          name: 'RfqWorkflow',
+          component: () => import('@/views/RfqWorkflow/index.vue'),
+          meta: { title: 'rfq.title', requiredCapability: 'chat' },
+        },
+        {
           path: 'dashboard',
           name: 'Dashboard',
           component: () => import('@/views/Dashboard.vue'),

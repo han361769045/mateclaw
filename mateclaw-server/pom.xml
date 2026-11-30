@@ -132,6 +132,12 @@
             <artifactId>mybatis-plus-jsqlparser</artifactId>
         </dependency>
 
+        <!-- SMTP transport for opt-in RFQ personal notifications; version from the Spring Boot BOM. -->
+        <dependency>
+            <groupId>org.eclipse.angus</groupId>
+            <artifactId>jakarta.mail</artifactId>
+        </dependency>
+
         <!-- ===== Spring Security ===== -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

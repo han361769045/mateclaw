@@ -2,9 +2,9 @@
   <div class="about-page">
     <!-- Hero: Logo + Identity -->
     <section class="hero">
-      <img src="/logo/mateclaw_logo_s.png" alt="MateClaw" class="hero-logo" />
+      <img :src="brand.logoUrl" :alt="brand.name" class="hero-logo" />
       <div class="hero-copy">
-        <h1 class="hero-title">Mate<span class="hero-accent">Claw</span></h1>
+        <h1 class="hero-title"><BrandName /></h1>
         <div class="hero-version">v{{ appVersion }}</div>
         <p class="hero-desc">{{ t('settings.about.heroDesc') }}</p>
       </div>
@@ -34,11 +34,14 @@
 </template>
 
 <script setup lang="ts">
+import { useBranding } from '@/branding'
+import BrandName from '@/components/common/BrandName.vue'
 import { computed, markRaw } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { Coffee, Cpu, Promotion, Monitor, Lightning, Coin } from '@element-plus/icons-vue'
 import { version as appVersion } from '../../../../package.json'
 
+const brand = useBranding()
 const { t } = useI18n()
 
 const pillars = computed(() => [
@@ -104,8 +107,6 @@ const techStack = [
   margin: 0;
   letter-spacing: -0.03em;
 }
-
-.hero-accent { color: var(--mc-primary); }
 
 .hero-version {
   font-size: 12px;

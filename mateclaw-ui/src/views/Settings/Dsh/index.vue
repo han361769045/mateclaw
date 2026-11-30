@@ -53,8 +53,8 @@
           <p v-if="operation.homesChecked">已检查 {{ operation.homesChecked }} 个数据目录 · SDK {{ operation.handshakeStatus }} · 模型 {{ operation.taskStatus }}</p>
           <button v-if="operation.state === 'COMPLETED' && operation.previousGeneration" class="btn-secondary" :disabled="busy || upgrading" @click="rollback">回滚版本和数据</button>
         </div>
-        <p class="muted-note">回滚会恢复旧 DSH 数据快照，保留新版本数据供核对；不会撤销工具写入工作目录的文件，也不会删除 MateClaw 聊天记录。</p>
-        <p class="muted-note">DSH 自带工具由其 profile 管理，不提供 MateClaw 宿主审批；启用成员文件隔离时禁止运行。</p>
+        <p class="muted-note">回滚会恢复旧 DSH 数据快照，保留新版本数据供核对；不会撤销工具写入工作目录的文件，也不会删除 {{ brand.name }} 聊天记录。</p>
+        <p class="muted-note">DSH 自带工具由其 profile 管理，不提供 {{ brand.name }} 宿主审批；启用成员文件隔离时禁止运行。</p>
       </div>
 
       <div class="settings-card diagnostics-card">
@@ -66,6 +66,7 @@
 </template>
 
 <script setup lang="ts">
+import { useBranding } from '@/branding'
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { dshApi } from '@/api'
 import { mcToast } from '@/composables/useMcToast'
@@ -75,6 +76,7 @@ import {
   managedConfigToForm,
 } from './configMapping'
 
+const brand = useBranding()
 const loading = ref(true)
 const busy = ref(false)
 const error = ref('')

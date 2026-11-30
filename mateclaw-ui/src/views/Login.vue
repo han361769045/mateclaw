@@ -2,8 +2,8 @@
   <div class="login-page">
     <div class="login-center">
       <div class="login-logo">
-        <img src="/logo/mateclaw_logo_s.png" alt="MateClaw" class="logo-image" />
-        <h1 class="logo-title">Mate<span class="logo-title-highlight">Claw</span></h1>
+        <img :src="brand.logoUrl" :alt="brand.name" class="logo-image" />
+        <h1 class="logo-title"><BrandName /></h1>
       </div>
 
       <form class="login-form" @submit.prevent="handleLogin">
@@ -72,9 +72,9 @@
       <div v-if="bindDialog.visible" class="bind-dialog">
         <div class="bind-dialog-content">
           <h3 class="bind-title">首次使用 {{ bindDialog.provider }} 登录</h3>
-          <p class="bind-desc">请绑定你的 MateClaw 账号</p>
-          <input v-model="bindDialog.username" type="text" class="form-input" placeholder="MateClaw 用户名" autocomplete="username" />
-          <input v-model="bindDialog.password" type="password" class="form-input" placeholder="MateClaw 密码" autocomplete="current-password" />
+          <p class="bind-desc">请绑定你的 {{ brand.name }} 账号</p>
+          <input v-model="bindDialog.username" type="text" class="form-input" :placeholder="`${brand.name} 用户名`" autocomplete="username" />
+          <input v-model="bindDialog.password" type="password" class="form-input" :placeholder="`${brand.name} 密码`" autocomplete="current-password" />
           <div v-if="bindDialog.error" class="error-msg">{{ bindDialog.error }}</div>
           <button class="login-btn" :disabled="loading" @click="handleBind">绑定</button>
           <button class="bind-cancel" @click="cancelBind">取消</button>
@@ -90,6 +90,8 @@
 </template>
 
 <script setup lang="ts">
+import { useBranding } from '@/branding'
+import BrandName from '@/components/common/BrandName.vue'
 import { reactive, ref, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
@@ -99,6 +101,7 @@ import { useSystemSettingsStore } from '@/stores/useSystemSettingsStore'
 
 interface SsoProvider { id: string; displayName: string }
 
+const brand = useBranding()
 const router = useRouter()
 const route = useRoute()
 const { t } = useI18n()
@@ -287,10 +290,6 @@ html.dark .login-page {
   color: var(--mc-text-primary);
   margin: 0;
   letter-spacing: -0.04em;
-}
-
-.logo-title-highlight {
-  color: var(--mc-primary);
 }
 
 /* Form */

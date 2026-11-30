@@ -84,9 +84,12 @@ public class SecurityConfig {
                 // redispatches can run after the response is committed and no longer carry
                 // the JWT; challenging them produces a second AccessDeniedException.
                 auth.dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll();
-                // GET /settings/language stays anonymous (first-paint i18n). PUT
-                // requires login + admin (see @RequireGlobalAdmin on the controller).
-                auth.requestMatchers(HttpMethod.GET, "/api/v1/settings/language").permitAll()
+                // Allow the login page to read its language and display branding.
+                // The single adapter ingest route checks its workspace-scoped key in RfqController.
+                auth.requestMatchers(HttpMethod.POST, "/api/v1/rfq/ingest").permitAll();
+                auth.requestMatchers(HttpMethod.GET, "/api/v1/rfq/adapter/routes").permitAll();
+                auth.requestMatchers(HttpMethod.GET, "/api/v1/settings/language",
+                        "/api/v1/settings/branding", "/api/v1/settings/branding/logo.png").permitAll()
                 // 公开 API 接口
                 .requestMatchers(
                     "/api/v1/auth/login",

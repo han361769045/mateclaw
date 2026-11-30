@@ -525,22 +525,6 @@ user = claims["sub"]            # trusted only after signature verification
 
 ---
 
-## GSCM inquiry lists
-
-Trusted operators can enter `d <inquiry-number>` in the workstation terminal to read an inquiry visible in the list or its already open read-only detail page. The command reports material lines, specifications, quantities and customer attachment downloads. The MateClaw inquiry-list tool continues to filter records by salesperson assignment.
-
-A query from the recognized Simplified Chinese GSCM homepage opens Sales Collaboration → Customer Inquiries → Vendor Quotation (销售协同 → 客户询价 → 厂商报价). Operators can also open that list in Chrome before querying. The adapter reads records and pagination metadata from the JSON response to the portal’s own inquiry-list request. Keep the signed-in tab open between queries. The portal stores its access and refresh tokens in the tab’s `sessionStorage`, so reopening Chrome can prompt the operator to sign in again.
-
-The adapter in `integrations/gscm-rfq/` reuses one shared GSCM portal session on a company workstation with a graphical desktop. Any configured salesperson or additional login operator can use `gscm_open_login` and complete sign-in on that desktop, including through the company's existing controlled remote desktop service. The browser shows whatever the shared portal account can see. When a salesperson uses `gscm_list_inquiries` from their own MateClaw web account, the adapter filters the rows before returning them to the assistant. Each query reads up to five pages. The adapter marks the result complete only after it verifies all pages for the current filter and the count of distinct inquiry numbers matches the API total. Both tools take no business arguments.
-
-Configure a stdio server with command `node`, arguments `["cli.mjs", "mcp"]`, and the adapter directory as its working directory. If MateClaw runs on another server or in a container, operations staff must configure a controlled stdio connection that starts the adapter under the workstation's desktop account. Enable RS256 identity forwarding as described above and set `GSCM_PUBLIC_KEY_FILE`, a unique `GSCM_AUDIENCE`, and the administrator-managed `GSCM_ACCESS_FILE`. The adapter reads that file on every call. Exact inquiry number assignments take precedence over full customer names. For shared customers, assign individual inquiry numbers. The operator's local terminal displays all inquiries on the pages it reads. Exit that terminal before starting MCP so the shared Chrome profile is available. The adapter's `README.md` contains the configuration and trial steps.
-
-Version 0.2.0 checks the visible page every 30 seconds after the first use that opens the shared browser. About every 50 minutes, it may reload a recognized read-only inquiry list when no one is editing a form and no dialog is open. The portal's SSO policy determines whether the session is extended. Set `GSCM_AUTO_RENEW=false` to disable background maintenance. A long-running MCP process resumes maintenance about 30 seconds after restart if the profile has saved maintenance state.
-
-On the workstation, set `GSCM_NOTIFY_CHANNEL` to select one sales notification channel. The default `wecom` uses the standard WeCom group bot webhook in `GSCM_NOTIFY_WEBHOOK_URL`. For `email`, set the company SMTP host in `GSCM_SMTP_HOST`, the sender in `GSCM_MAIL_FROM`, and one sales group mailbox in `GSCM_MAIL_TO`. The default `GSCM_SMTP_PORT` is 587. Port 465 uses implicit TLS and other ports require STARTTLS. Set both `GSCM_SMTP_USER` and `GSCM_SMTP_PASS` if authentication is needed.
-
-After two observations at least 30 seconds apart confirm that sign-in is required, the adapter sends fixed instructions for opening the workstation browser and completing verification. The message contains no credentials or inquiry details. The adapter remembers successful delivery across restarts, retries failures with backoff, and can notify again after sign-in recovers. Alerts require a configured channel and a running workstation and adapter. An employee completes the QR or other sign-in challenge.
-
 ## Troubleshooting
 
 ### "Command not found" (stdio)
@@ -667,5 +651,3 @@ The component receives a `data` prop. A tool can then return `{ "type": "invento
 ## 3.0.0: protocol and presentation boundaries
 
 SDK 0.18.3 preserves call IDs, structured content and protocol errors. Ordinary tool results are presented separately below final answers. Transport failures with uncertain side effects do not trigger automatic duplicate execution.
-
-For sales subscriptions, purchasing quotes, final authorization and deployment, see the [GSCM RFQ workbench guide](gscm-rfq-workflow.md).

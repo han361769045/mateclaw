@@ -72,13 +72,6 @@
                   :title="t('notifications.pendingApprovals', { n: pendingApprovals })"
                 />
                 <NavBadge
-                  v-else-if="item.path === '/rfq-workflow' && rfqInbox.unread"
-                  dot
-                  tone="warning"
-                  :collapsed="effectiveCollapsed"
-                  :title="t('rfq.unread')"
-                />
-                <NavBadge
                   v-else-if="item.path === '/wiki' && isAdminRole"
                   :count="failedWikiJobs"
                   tone="warning"
@@ -245,8 +238,6 @@ import WorkspaceSwitcher from '@/components/workspace/WorkspaceSwitcher.vue'
 import NavBadge from '@/components/common/NavBadge.vue'
 import McTooltip from '@/components/common/McTooltip.vue'
 import { useNotificationCenter } from '@/composables/useNotificationCenter'
-import { useRfqInbox } from '@/stores/useRfqInbox'
-import { mcToast } from '@/composables/useMcToast'
 import { useWorkspaceStore } from '@/stores/useWorkspaceStore'
 import { applyLocale, currentLocale, type AppLocale } from '@/i18n'
 import { SwitchButton, Lock, Unlock } from '@element-plus/icons-vue'
@@ -258,26 +249,6 @@ const route = useRoute()
 const { t } = useI18n()
 const themeStore = useThemeStore()
 const workspaceStore = useWorkspaceStore()
-const rfqInbox = useRfqInbox()
-watch(() => workspaceStore.can('chat') ? workspaceStore.currentWorkspaceId : null, (id, _, cleanup) => {
-  rfqInbox.switchWorkspace(id ?? '')
-  if (!id) return
-  let active = true
-  const refresh = async () => {
-    if (document.hidden) return
-    const incoming = await rfqInbox.refresh()
-    if (active && incoming.length) mcToast.info(t('rfq.newNotice', { message: incoming[0].message }), { duration: 7000 })
-  }
-  void refresh()
-  const timer = window.setInterval(refresh, 15000)
-  document.addEventListener('visibilitychange', refresh)
-  cleanup(() => {
-    active = false
-    window.clearInterval(timer)
-    document.removeEventListener('visibilitychange', refresh)
-    rfqInbox.switchWorkspace('')
-  })
-}, { immediate: true })
 const sidebarCollapsed = ref(localStorage.getItem('mc-sidebar-collapsed') === 'true')
 const footerPanelOpen = ref(false)
 
@@ -504,12 +475,6 @@ const navGroups = computed(() => [
         path: '/chat',
         label: t('nav.chat'),
         icon: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>`,
-        requiredCapability: 'chat',
-      },
-      {
-        path: '/rfq-workflow',
-        label: t('rfq.title'),
-        icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M9 9h6M9 13h6M9 17h3"/></svg>',
         requiredCapability: 'chat',
       },
       {

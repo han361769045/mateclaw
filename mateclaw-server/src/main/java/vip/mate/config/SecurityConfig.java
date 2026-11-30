@@ -85,9 +85,6 @@ public class SecurityConfig {
                 // the JWT; challenging them produces a second AccessDeniedException.
                 auth.dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll();
                 // Allow the login page to read its language and display branding.
-                // The single adapter ingest route checks its workspace-scoped key in RfqController.
-                auth.requestMatchers(HttpMethod.POST, "/api/v1/rfq/ingest").permitAll();
-                auth.requestMatchers(HttpMethod.GET, "/api/v1/rfq/adapter/routes").permitAll();
                 auth.requestMatchers(HttpMethod.GET, "/api/v1/settings/language",
                         "/api/v1/settings/branding", "/api/v1/settings/branding/logo.png").permitAll()
                 // 公开 API 接口

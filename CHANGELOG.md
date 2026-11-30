@@ -2,8 +2,7 @@
 
 ## Unreleased
 
-- Workspace owners and administrators can assign a customer or an individual GSCM inquiry to a salesperson and optionally a buyer in the RFQ workbench. An exact inquiry-number rule takes precedence over the customer rule. Adapter 0.5.1 reads the saved assignments on each collection cycle. A salesperson can choose the buyer when handing off an inquiry. Flyway V206 stores the assignments and allows the buyer to remain unset until handoff.
-- Added a personal GSCM RFQ workbench with new-inquiry subscriptions, purchasing handoff, supplier history, sales drafts and separate portal authorization. The 0.5.0 adapter discovers new inquiries and rounds; two workspace employees support sales and purchasing.
+- Removed the fork’s integrated GSCM RFQ workbench, server endpoints, and schema migrations. The separate GSCM Adapter provides read-only inquiry tools through the existing MCP integration.
 - GSCM adapter 0.4.0 adds a workstation command to open an inquiry by its customer-facing number, read its material lines and download available customer attachments with their line references.
 
 - GSCM adapter 0.3.0 queries open Vendor Quotation from the signed-in Simplified Chinese portal homepage and read the JSON returned by the portal’s own inquiry-list request. The adapter checks the number of distinct inquiries against the filtered API total before marking a query complete.

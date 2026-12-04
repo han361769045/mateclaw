@@ -1,0 +1,35 @@
+services:
+  gscm-api:
+    image: gscm-adapter-api:0.8.12
+    restart: unless-stopped
+    init: true
+    read_only: true
+    security_opt: ['no-new-privileges:true']
+    cap_drop: [ALL]
+    env_file: ./api.env
+    environment:
+      GSCM_HTTP_HOST: 0.0.0.0
+      GSCM_HTTP_PORT: '8765'
+      GSCM_PUBLIC_KEY_FILE: /etc/gscm/mateclaw-public.pem
+      GSCM_API_AUTH_DIR: /var/lib/gscm-api
+      GSCM_API_KEY_FILE: /etc/gscm/api-vault.key
+    volumes:
+      - authorization:/var/lib/gscm-api
+      - ./mateclaw-public.pem:/etc/gscm/mateclaw-public.pem:ro
+      - ./api-vault.key:/etc/gscm/api-vault.key:ro
+    ports:
+      - '127.0.0.1:${GSCM_API_CALLBACK_PORT:-18766}:8765'
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:8765/mcp').then(r=>{if(r.status!==401)process.exitCode=1}).catch(()=>{process.exitCode=1})"]
+      interval: 15s
+      timeout: 4s
+    networks:
+      - mateclaw
+
+volumes:
+  authorization:
+
+networks:
+  mateclaw:
+    external: true
+    name: ${MATECLAW_DOCKER_NETWORK:?Set the network shared with MateClaw}

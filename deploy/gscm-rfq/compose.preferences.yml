@@ -1,0 +1,13 @@
+# Overlay for compose.single.yml. Start the workflow first to initialize this volume.
+services:
+  gscm-single:
+    environment:
+      GSCM_WORKFLOW_WEB_ORIGIN: http://gscm-workflow:8771
+      GSCM_PREFERENCES_DIR: /var/lib/gscm-preferences
+    volumes:
+      - preferences:/var/lib/gscm-preferences:ro
+
+volumes:
+  preferences:
+    external: true
+    name: ${GSCM_PREFERENCES_VOLUME:-gscm-personal-preferences}

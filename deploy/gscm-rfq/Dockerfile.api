@@ -1,0 +1,10 @@
+FROM gscm-adapter:0.7.0
+
+USER root
+ADD gscm-rfq-adapter-0.8.12.tgz /opt/gscm-api/
+RUN install -d -m 0700 -o node -g node /var/lib/gscm-api
+WORKDIR /opt/gscm-api/gscm-rfq
+USER node
+ENV NODE_ENV=production
+ENTRYPOINT ["node", "cli.mjs"]
+CMD ["personal-api-mcp-http"]

@@ -1,0 +1,9 @@
+FROM gscm-adapter:0.7.0
+
+USER root
+ADD gscm-rfq-adapter-0.8.13.tgz /opt/gscm-single/
+COPY --chmod=0644 start-http-container.sh /opt/gscm-rfq/start-http-container.sh
+COPY start-single-container.sh /opt/gscm-single/start-single-container.sh
+COPY chrome-login-policy.json /etc/opt/chrome/policies/managed/gscm-login.json
+WORKDIR /opt/gscm-single/gscm-rfq
+ENTRYPOINT ["/bin/sh", "/opt/gscm-single/start-single-container.sh"]

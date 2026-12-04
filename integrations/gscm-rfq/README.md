@@ -1,6 +1,6 @@
 # GSCM 询价单查询
 
-公司在一台可操作图形桌面的工作站上运行适配器。已配置的销售或额外经办人均可维护同一个 GSCM 共享账号的登录。销售各自登录 MateClaw。适配器从这个已登录标签页读取门户查询返回的 JSON，按销售分工筛选单据，再将结果交给助手。
+GSCM Adapter 通过 MateClaw 现有的 MCP 接入，运行在有 Google Chrome 和图形桌面的独立主机或用户桌面。个人模式按每位销售的 GSCM 账号读取询价。共享模式使用管理员配置的分工，从同一门户账号中筛选指定销售的询价。
 
 ## 经办人先在工作站试跑
 
@@ -20,7 +20,53 @@ pnpm start
 
 终端与 MCP 复用同一专用 Chrome 目录，默认是当前系统账号主目录下的 `.mateclaw/gscm-rfq/portal-profile/`。建议用同一系统账号运行两种模式。需要改路径时，将两者的 `GSCM_PROFILE_DIR` 都设为同一个绝对路径，适配器会在其中创建 `portal-profile/`。同一时刻只运行一种模式。要从终端切换到 MCP，先退出终端模式。门户将访问令牌和刷新令牌放在当前标签页的 `sessionStorage`。同一专用目录可以保留浏览器持久化数据，但重开标签页或切换运行模式后，门户可能再次要求扫码。
 
-## 让销售在 MateClaw 中查询
+## 个人销售 Adapter
+
+每位销售在自己的操作系统账号和图形桌面下运行一份个人 Adapter。管理员核对该销售的 MateClaw 用户 ID 和 GSCM 登录账号，配置成固定绑定。个人模式使用单独的 Chrome 目录及会话巡检状态，适用于 GSCM 门户已按个人账号分配可见范围的情形。
+
+在 MateClaw 的现有 MCP 管理里配置 stdio，命令为工作站的 Node 22+，参数为 `["cli.mjs", "personal-mcp"]`，工作目录为本适配器目录。MateClaw 与销售桌面不在同一台机器时，沿用公司已有的受控 stdio 通道，使进程在销售本人有权访问的图形桌面账号下运行。
+
+| 环境变量 | 用途 |
+| --- | --- |
+| `GSCM_PERSONAL_OWNER` | 此实例唯一允许的 MateClaw 签名用户 ID，对应签名令牌的 `sub` |
+| `GSCM_PERSONAL_ACCOUNT` | 浏览器模式的 GSCM 登录账号，填写经官网身份响应核对的 `data.user.account` 原始字符串。历史配置仍支持原租户与用户 ID 或历史指纹 |
+| `GSCM_AUDIENCE`、`GSCM_PUBLIC_KEY_FILE` | 每个 MCP 服务使用与 MateClaw 身份转发一致的独立受众和验证公钥 |
+| `GSCM_PROFILE_DIR` | 可选的私有配置根目录，个人 Chrome 配置位于按用户区分的子目录 |
+| `GSCM_PERSONAL_MAIL_TO` | 可选，由管理员核验的销售个人公司邮箱。配置后使用现有 `GSCM_SMTP_*` 和 `GSCM_MAIL_FROM` 发送重验提醒 |
+
+销售在 MateClaw 对助理说「打开 GSCM 登录页」，在自己的工作站 Chrome 窗口完成官方登录和二次验证，再打开「厂商报价」。`gscm_list_inquiries` 返回该个人账号可见的询价和分页范围，`gscm_open_inquiry` 返回该单的只读物料行。Adapter 从官方页面正常收到的身份响应核对绑定，身份缺失、页面换会话或账号不匹配时停止返回询价。切换账号完成登录后，可保留在询价页面并刷新一次，让门户重新获取当前身份。
+
+个人模式的授权依赖门户管理的 Chrome 会话。需要重新认证时，由对应销售在官方窗口完成。独立 API 客户端的令牌保存和续期需有可供该客户端使用的授权流程。共享查询使用 `mcp` 模式。使用独立运行包时，可从 `personal.env.example` 创建每位销售的环境文件，并在调用命令中用 Node 的 `--env-file` 读取。
+
+### 网页查询中的聊天筛选
+
+打开 GSCM 登录时，专用 Chrome 使用简体中文语言环境，Adapter 会尝试在官网登录页选择「中文简体」。在已经核实当前账号的门户标签页，Adapter 会导航到「厂商报价」。需要重新登录、二次验证或处理未完成的编辑时，工具会返回对应状态。
+
+`gscm_list_inquiries` 的 `filters` 支持询价单号、询价人、发布时间、截止时间、询价范围、询价页签、报价状态、当前轮次报价状态、品名和料号。条件可以组合，日期按北京时间传入，支持 `YYYY-MM-DD` 和 `YYYY-MM-DD HH:mm:ss`。询价范围和状态以当前账号及页签实际提供的选项为准。Adapter 将条件写入门户的搜索控件，核对官网请求中的条件，并在分页时继续使用同一组条件。下一次发起普通查询会恢复该标签页先前的筛选设置。
+
+列表结果的 `inquirer` 来自厂商报价返回的询价人姓名。销售助理默认显示「询价人」列，姓名缺失时显示「未返回」。
+
+`gscm_open_inquiry` 以完整单号定位物料明细，并沿用最近一次搜索的发布时间范围。查较早的单据时，可在 `filters` 提供 `publishedFrom` 和 `publishedTo`。列表和明细通过同一个已核实的门户会话连续查询。
+
+### 本地验证服务端 API 直查
+
+`node cli.mjs verify-direct-api` 通过标准输入接收一枚获授权用于 GSCM API 的访问令牌，直接向 GSCM 发出一次只读列表请求。标准输出仅包含状态、页码、条数和总数。授权头默认采用 `Authorization: Bearer` 供验证使用，实际格式以经确认的 GSCM API 授权为准。已确认使用专用授权头时，可设置 `GSCM_API_TOKEN_HEADER` 和 `GSCM_API_TOKEN_PREFIX`。本地验证入口使用模拟响应通过测试，实际发令牌、企业环境下的直查与续期仍待验证。
+
+### 服务端 API 直查模式
+
+`node cli.mjs personal-api-mcp-http` 提供签名用户隔离的只读 MCP。经办人在受支持的 OAuth 授权页面完成登录和验证后，Adapter 通过授权码和 PKCE 换取令牌。也可通过 `node cli.mjs import-api-authorization` 从受控的授权来源导入包含 `access_token` 和 `refresh_token` 的 JSON。解析器支持标准 OAuth 响应和 GSCM 成功响应的 `data` 层。Adapter 用 GSCM 的账号接口核对绑定，加密保存令牌，并在过期后续期。两种入口均已用模拟 GSCM 响应验证。
+
+| 配置 | 用途 |
+| --- | --- |
+| `GSCM_PERSONAL_OWNER`、`GSCM_PERSONAL_TENANT_ID`、`GSCM_PERSONAL_ACCOUNT_ID` | 复用已核实的 MateClaw 用户和 GSCM 账号绑定。历史绑定位可使用 `GSCM_PERSONAL_IDENTITY_PROOF`。 |
+| `GSCM_API_AUTH_DIR`、`GSCM_API_KEY_FILE` | 私有授权目录以及独立保存的加密密钥文件。目录权限 `0700`。密钥文件含 64 个十六进制字符，权限 `0600`。 |
+| `GSCM_API_OAUTH_TOKEN_URL`、`GSCM_API_OAUTH_CLIENT_ID` | 已授权客户端的令牌端点和客户端标识。固有机密客户端可配置 `GSCM_API_OAUTH_CLIENT_SECRET`，用 `client_secret_basic` 完成认证。 |
+| `GSCM_API_OAUTH_AUTHORIZATION_URL`、`GSCM_API_OAUTH_REDIRECT_URI`、`GSCM_API_OAUTH_SCOPE` | 使用浏览器授权链接时，提供官方授权端点、已登记的 HTTPS 回调地址及获准范围（如有）。仅将回调路径通过 HTTPS 代理到 Adapter。 |
+| `GSCM_API_QUERY_MAPPING` | 可选覆盖，默认使用厂商报价网页已核对的字段。自定义 `filters` 将查询条件映射到服务端参数，`order` 配置服务端排序参数，`detailId` 指定列表记录的明细 ID 字段。 |
+
+HTTP 与签名身份配置沿用 `personal-mcp-http`。直查模式按厂商报价页使用单号、询价人、发布时间、截止日期和物料字段，默认发布时间从北京时间前一个月零点到次日零点。Adapter 核对各页发布时间顺序，并用列表的 `inquiryBillNo` 定位明细。生产使用仍需验证真实账号的直查授权、续期和公司上下文。已上线的网页登录版本走浏览器查询路径。
+
+## 让销售在 MateClaw 中查询共享门户
 
 1. 管理员在工作站创建访问配置文件，例如 `/srv/gscm/access.json`，将示例替换为实际 MateClaw 用户 ID、客户全名和询价单号。将文件设为适配器可读、仅管理员可修改。
 
@@ -93,33 +139,3 @@ pnpm start
 ## 验证范围
 
 可在本机对照门户筛选条件、分页器显示的总数和终端返回的单据，核对结果标注的读取范围。用两个授权范围不同的销售账号分别发起 MCP 查询时，将各自返回的单号与管理员分配表核对。若查询标为部分范围，空结果表示已读页中没有匹配单据。查询依据已登录的 MateClaw Web 用户身份，定时任务没有该身份。
-
-## 按销售关注条件监测新询价
-
-一套共享 GSCM 账号对应一个常驻 adapter 进程。MateClaw 服务器负责销售关注条件、采购人员、站内消息和报价状态。工作站负责维持官方登录及读取已授权的询价。工作区管理员或所有者在「询价工作台」维护客户全名或具体询价单号对应的销售、采购，具体单号优先。管理员也可在上线后配置。每位销售在同一工作台启用个人关注条件，可设置默认采购。新单先采用匹配规则中的采购，其次采用销售个人默认采购；两项均空时，由销售在转交时选定。归属变更用于新进入的业务单，已有待办继续由原经办人处理。
-
-工作站运行 Node.js 22、Google Chrome 和图形桌面。安装依赖使用 `pnpm install --frozen-lockfile`，或在生产安装时使用 `pnpm install --prod --frozen-lockfile`。部署到 Linux 服务器时，Chrome 应在可操作其图形桌面的专用普通用户下运行；首次扫码和门户要求的重新验证都发生在该桌面。
-
-| 位置 | 配置项 | 说明 |
-| --- | --- | --- |
-| 工作站 | `GSCM_WORKFLOW_BASE_URL` | MateClaw 服务的 HTTPS 基址（例如 `https://mate.company.example`）。如果服务部署在同一主机或已有受控隧道，可使用 `http://127.0.0.1:<端口>`。adapter 通过 `/api/v1/rfq/adapter/routes` 读取归属，并向 `/api/v1/rfq/ingest` 投递。 |
-| 工作站和服务端 | `GSCM_WORKFLOW_INGEST_KEY` | 两端注入同一枚至少 32 字节的随机服务密钥，独立于 GSCM 登录信息和 MateClaw 用户令牌。 |
-| 工作站 | `GSCM_WORKFLOW_POLL_SECONDS` | 每轮完成后的间隔，默认 300 秒，可设 30 至 86400。 |
-| 工作站 | `GSCM_PROFILE_DIR` | 可选。指定当前桌面用户可持久保存的绝对路径。 |
-| MateClaw 服务端 | `GSCM_WORKFLOW_WORKSPACE_ID` | 该共享账号对应的 MateClaw 工作空间 ID。 |
-
-**专用监测服务。** 在工作站的 adapter 目录配置上述工作站变量后运行：
-
-```sh
-node cli.mjs workflow
-```
-
-**已启用 MCP 的工作站。** 在已有 `node cli.mjs mcp` 的工作站环境中增加上述变量。重新启动这一个进程即可同时服务聊天和新单监测。专用监测命令和 MCP 进程只能选一种来使用同一 Chrome 目录。团队同时需要聊天工具和新单监测时使用 MCP。调试用的本机交互模式也会在同时配置工作流基址和密钥时启用轮询。
-
-首次启动时在工作站专用浏览器完成登录，停在门户首页或「厂商报价」列表。请让这个专用列表覆盖需要监测的业务范围；后台使用门户当前筛选条件。程序通过原生查询和翻页首次完整读取列表，记录已有单号及轮次。日志出现「GSCM 新单监测已建立基线」后开始监测；当时已存在的单据不会触发新单通知。关注条件的修改用于之后收到的询价。
-
-每次巡检通过接入密钥向 MateClaw 读取这个工作区的实时归属。表为空时，工作站可先建立列表基线，等待管理员分配客户或单号。服务器不可用时保留检查点，恢复后再查询。独立 MCP 手动查询继续使用前文配置的本地访问文件。每次巡检会识别新单号及新轮次。针对有明确归属的新单，adapter 在列表中定位该单，读取新发出的明细响应，核对客户、单号、轮次并提取逐行物料，再送交 MateClaw 匹配关注规则。发送前会再次读取归属配置。详情查询完成后会返回只读列表。销售正在填门户报价时，监测会等待销售回到列表。网页要求验证时可沿用前文所述的企业微信或公司邮箱提醒。
-
-本地检查点保存在专用 `portal-profile/mateclaw-rfq-workflow.json`，由工作站的系统账号读写。它记录已处理的单号与轮次，待重试时还会临时保存询价及物料。保留这个文件可在服务重启后继续。HTTP 请求超时、登录页、重定向或业务错误均不会被当成成功回执。收到服务器明确回执后清除本单待发送明细；服务器按业务单号和轮次去重。工作站维护或迁移时请随专用状态目录保存检查点。新建工作站且无检查点时会重新建立基线。
-
-MCP 新工具 `gscm_open_inquiry` 接收一个 `inquiryNumber` 字符串，适配器验证销售身份及单据归属，然后在工作站的官方页面打开该单的只读明细。销售可以向数字员工说“在工作站打开询价单 X”。在 MateClaw 查看或确认草稿后，销售在官方门户填写报价和附件、核对并按门户要求提交，随后登记实际回执。adapter 的查询和后台轮询均只读取门户询价数据。

@@ -3,7 +3,8 @@ import { setTimeout as delay } from 'node:timers/promises';
 const portal = 'https://gscm.foxconn.com';
 const api = 'https://scapi.foxconn.com';
 const route = '/sale/inquiry/list';
-const endpoint = '/mmcloud-rfq/bid/info/page';
+export const inquiryListEndpoint = '/mmcloud-rfq/bid/info/page';
+const endpoint = inquiryListEndpoint;
 const statusNames = new Map([
   [-1, '待报价'], [0, '作废'], [1, '草稿'], [2, '已报价'], [3, '发布退回'],
   [4, '已过期'], [5, '已中标'], [6, '部分中标'], [7, '未中标'],
@@ -16,7 +17,6 @@ const notices = {
   LOADING: '本次门户查询未取得完整响应，请稍后再查。',
   PAGE_CHANGED: '询价响应、筛选条件或分页已变化，请重新查询。',
   UNAVAILABLE: '门户暂时未能返回询价数据，请稍后再查。',
-  EXPIRED_FILTER: '门户列表的发布时间筛选已经结束，请恢复包含今天的监测范围。',
 };
 
 function failure(status) {
@@ -76,7 +76,7 @@ function requestPage(request, page, portalOrigin, apiOrigin) {
   return { current, size, filters: params.toString() };
 }
 
-function parsePage(json, requested) {
+export function parsePage(json, requested) {
   if (json?.code === 401) return failure('LOGIN_REQUIRED');
   if (json?.success !== true || json.code !== 200) return failure('UNAVAILABLE');
   const data = json.data;
@@ -91,6 +91,8 @@ function parsePage(json, requested) {
     const customer = clean(record?.inquiryCompanyName);
     if (!inquiryNumber || !customer) return failure('PAGE_CHANGED');
     const row = { inquiryNumber, customer };
+    const inquirer = clean(record.inquiryPublishUserName);
+    if (inquirer) row.inquirer = inquirer;
     if (statusNames.has(record.status)) row.status = statusNames.get(record.status);
     if (clean(record.inquiryPublishTime)) row.publishedAt = clean(record.inquiryPublishTime);
     if (clean(record.inquiryEndDate)) row.deadline = clean(record.inquiryEndDate);
@@ -101,18 +103,52 @@ function parsePage(json, requested) {
   return { status: 'OK', total: data.total, pages: data.pages, rows, ...requested };
 }
 
-// GSCM sends its Shanghai business timestamps as "YYYY-MM-DD HH:mm:ss".
-// The portal's default end is the start of the following day. An open tab
-// can keep yesterday's cutoff, silently returning only older inquiries.
-export function publishingWindowEnded(filters, now = Date.now()) {
-  const cutoff = new URLSearchParams(filters).get('publishEndTime');
-  if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/u.test(cutoff || '')) return false;
-  return Date.parse(cutoff.replace(' ', 'T') + '+08:00') <= now;
+// The caller supplies an access token issued for API use. This probe never
+// contacts the login page, reads a browser profile, or follows redirects.
+export function directInquiryRequest({ tokenHeader = 'Authorization', tokenPrefix = 'Bearer', request = fetch } = {}) {
+  if (!/^(?:authorization|[a-z][a-z0-9]*-auth(?:-token)?)$/i.test(tokenHeader) ||
+      !['Bearer', ''].includes(tokenPrefix)) throw new Error('API 授权头配置无效。');
+  return async (accessToken, path, params) => {
+    if (!validApiToken(accessToken)) throw new Error('需要有效的 API 授权输入。');
+    const url = new URL(api);
+    url.pathname = path;
+    if (params) url.search = new URLSearchParams(params);
+    try {
+      const response = await request(url, {
+        method: path === '/blade-user/v2/client/login-info' ? 'POST' : 'GET', redirect: 'error', signal: AbortSignal.timeout(8000),
+        headers: { Accept: 'application/json', [tokenHeader]: tokenPrefix ? `${tokenPrefix} ${accessToken}` : accessToken },
+      });
+      if (response.status === 401) return { status: 'LOGIN_REQUIRED' };
+      if (response.status === 403) return { status: 'FORBIDDEN' };
+      if (response.status !== 200) return { status: 'UNAVAILABLE' };
+      const json = await response.json();
+      if (json?.code === 401) return { status: 'LOGIN_REQUIRED' };
+      if (json?.code === 403) return { status: 'FORBIDDEN' };
+      return { status: 'OK', json };
+    } catch {
+      return { status: 'UNAVAILABLE' };
+    }
+  };
+}
+
+export function validApiToken(value) {
+  return typeof value === 'string' && /^[\x21-\x7e]{1,16384}$/.test(value);
+}
+
+export async function verifyDirectInquiryApi({ accessToken, ...options }) {
+  if (!validApiToken(accessToken)) throw new Error('需要有效的 API 授权输入。');
+  const request = directInquiryRequest(options);
+  const requested = { current: 1, size: 10 };
+  const result = await request(accessToken, endpoint, requested);
+  if (result.status !== 'OK') return result;
+  const page = parsePage(result.json, requested);
+  if (page.status !== 'OK') return { status: page.status };
+  return { status: 'OK', ...requested, total: page.total, rowCount: page.rows.length };
 }
 
 // Pair each response with a new request issued by this tab after the chosen
 // control is armed. An older in-flight response cannot satisfy a new query.
-async function collectPage(page, portalOrigin, apiOrigin, previousPage, end) {
+async function collectPage(page, portalOrigin, apiOrigin, previousPage, end, expectedFilters) {
   const expected = (previousPage?.current ?? 0) + 1;
   let armed = false;
   let pending;
@@ -125,7 +161,9 @@ async function collectPage(page, portalOrigin, apiOrigin, previousPage, end) {
     let spec;
     try { spec = requestPage(request, page, portalOrigin, apiOrigin); } catch { return; }
     if (!spec) return;
-    if (pending || spec.current !== expected || (previousPage && spec.filters !== previousPage.filters)) {
+    const actual = expectedFilters && new URLSearchParams(spec.filters);
+    if (pending || spec.current !== expected || (previousPage && spec.filters !== previousPage.filters) ||
+        (actual && Object.entries(expectedFilters).some(([key, value]) => (actual.get(key) ?? '') !== value || actual.getAll(key).length > 1))) {
       invalid = true;
       finish(failure('PAGE_CHANGED'));
     } else {
@@ -179,20 +217,19 @@ async function collectPage(page, portalOrigin, apiOrigin, previousPage, end) {
 }
 
 export async function readInquiryApiListing(page, portalOrigin = portal, apiOrigin = api,
-  { fullScan = false, stopAtNumber } = {}) {
-  // Interactive sales queries are bounded. The background scanner follows all
-  // pages of a stable result, still applying the timeout to each individual page.
-  const end = fullScan ? Infinity : Date.now() + 42_000;
+  { fullScan = false, stopAtNumber, expectedFilters, deadline = Infinity } = {}) {
+  // Sales queries are bounded. Locating a specific inquiry may scan farther,
+  // with a timeout for each individual page.
+  const end = Math.min(deadline, fullScan ? Infinity : Date.now() + 42_000);
   const rows = new Map();
   let previous;
   let coverage = 'partial';
   for (let index = 0; (fullScan || index < 5) && Date.now() < end; index++) {
-    const result = await collectPage(page, portalOrigin, apiOrigin, previous, Math.min(end, Date.now() + 12_000));
+    const result = await collectPage(page, portalOrigin, apiOrigin, previous, Math.min(end, Date.now() + 12_000), expectedFilters);
     if (result.status !== 'OK') {
       if (previous && result.status === 'LOADING') break;
       return result;
     }
-    if (fullScan && !stopAtNumber && publishingWindowEnded(result.filters)) return failure('EXPIRED_FILTER');
     if (previous && result.total !== previous.total) return failure('PAGE_CHANGED');
     for (const row of result.rows) {
       if (rows.has(row.inquiryNumber)) return failure('PAGE_CHANGED');

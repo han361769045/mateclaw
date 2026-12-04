@@ -651,3 +651,9 @@ The component receives a `data` prop. A tool can then return `{ "type": "invento
 ## 3.0.0: protocol and presentation boundaries
 
 SDK 0.18.3 preserves call IDs, structured content and protocol errors. Ordinary tool results are presented separately below final answers. Transport failures with uncertain side effects do not trigger automatic duplicate execution.
+
+### GSCM inquiries and quotations in chat
+
+Each seller can save a default GSCM company in chat. For a one-time switch, specify the target tenant and complete the portal sign-in. The saved preference applies to future sign-ins.
+
+The Default workspace can connect two independent MCP services to GSCM. The browser Adapter queries the signed-in seller's portal records, and the workflow service stores personal filters, buyer assignments, and quote versions. Both services verify the signed MateClaw caller. Sales can price each inquiry directly or hand it to one designated buyer. Both roles can enter line prices in chat or use an approved Excel template. After the seller confirms the final version and approves stamping, the service prepares matching Excel and PDF files. The file link keeps the original chat open and uses it to confirm access.

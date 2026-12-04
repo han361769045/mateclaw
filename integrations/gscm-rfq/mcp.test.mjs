@@ -79,7 +79,8 @@ test('stdio discovery and per-call authorization for the sales portal', async (t
   const available = await client.listTools()
   assert.deepEqual(available.tools.map((tool) => tool.name), ['gscm_open_login', 'gscm_list_inquiries','gscm_open_inquiry'])
   for (const tool of available.tools) {
-    assert.deepEqual(Object.keys(tool.inputSchema.properties), tool.name === 'gscm_open_inquiry' ? ['inquiryNumber'] : [])
+    const fields = { gscm_open_inquiry: ['inquiryNumber', 'filters'], gscm_list_inquiries: ['filters'], gscm_open_login: [] }
+    assert.deepEqual(Object.keys(tool.inputSchema.properties), fields[tool.name])
     assert.equal(tool.inputSchema.additionalProperties, false)
     assert.ok(!JSON.stringify(tool).includes('__mateclaw_token__'))
   }
@@ -211,4 +212,54 @@ test('stdio server requires explicit trusted configuration before opening', asyn
     await assert.rejects(execute(process.execPath, ['--input-type=module', '-e', source], { env }),
       (error) => error.code === 1 && error.stderr.includes(`缺少配置 ${missing}`))
   }
+})
+
+test('personal MCP confines calls to one signed owner and returns only allowlisted portal fields', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'gscm-personal-mcp-test-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const { publicKey, privateKey } = await generateKeyPair('RS256')
+  const keyFile = join(dir, 'public.pem')
+  await writeFile(keyFile, await exportSPKI(publicKey))
+  const source = `
+    import { serve } from ${JSON.stringify(adapterUrl)}
+    const row = { inquiryNumber:'D-1', customer:'演练客户', portalLink:'fixture-hidden-link' }
+    await serve({
+      async openLogin() { return {status:'LOGIN_WINDOW_OPEN'} },
+      async listInquiries() { return {status:'OK',coverage:'all',rows:[row],totalCount:123} },
+      async openInquiry(inquiryNumber, permitted) {
+        if (inquiryNumber === 'MISMATCH') return {status:'ACCOUNT_MISMATCH'}
+        if (inquiryNumber !== row.inquiryNumber || !await permitted(row)) return {status:'NOT_ON_PAGE'}
+        return {status:'OK',source:'portal-detail-api',inquiry:row,
+          materials:[{line:'1',code:'fixture-part',quantity:'3',notes:'fixture-hidden-notes'}],
+          attachments:['fixture-hidden-attachment']}
+      },
+      async close() {},
+    }, undefined, { personalOwner:${JSON.stringify(owner)} })
+  `
+  const transport = new StdioClientTransport({
+    command: process.execPath,
+    args: ['--input-type=module', '-e', source],
+    env: { GSCM_AUDIENCE: audience, GSCM_PUBLIC_KEY_FILE: keyFile },
+  })
+  const client = new Client({ name: 'personal-fixture', version: '1.0.0' })
+  await client.connect(transport)
+  t.after(() => client.close())
+  async function call(name, sub = owner, args = {}) {
+    const token = await new SignJWT({ trust: 'authenticated', channel_type: 'web' })
+      .setProtectedHeader({ alg: 'RS256' }).setSubject(sub).setIssuer('mateclaw').setAudience(audience)
+      .setIssuedAt().setExpirationTime('1m').sign(privateKey)
+    return client.callTool({name, arguments:{ __mateclaw_token__: token, ...args }})
+  }
+  for (const [name, args] of [
+    ['gscm_open_login', {}], ['gscm_list_inquiries', {}], ['gscm_open_inquiry', {inquiryNumber:'D-1'}],
+  ]) assert.equal((await call(name, 'another-owner', args)).isError, true)
+  assert.equal((await call('gscm_list_inquiries', owner, {account:'someone-else'})).isError, true)
+  const list = await call('gscm_list_inquiries')
+  assert.deepEqual(JSON.parse(list.content[0].text).rows, [{inquiryNumber:'D-1',customer:'演练客户'}])
+  const detail = await call('gscm_open_inquiry', owner, {inquiryNumber:'D-1'})
+  assert.deepEqual(JSON.parse(detail.content[0].text).materials, [{line:'1',code:'fixture-part',quantity:'3'}])
+  assert.doesNotMatch(JSON.stringify([list,detail]), /fixture-hidden|123/u)
+  const denied = await call('gscm_open_inquiry', owner, {inquiryNumber:'MISMATCH'})
+  assert.equal(denied.isError, true)
+  assert.match(denied.content[0].text, /账号.*不一致/u)
 })

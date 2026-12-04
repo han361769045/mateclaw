@@ -1,0 +1,14 @@
+ARG GSCM_BASE_IMAGE=gscm-adapter:0.6.0
+FROM ${GSCM_BASE_IMAGE}
+
+USER root
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends x11vnc \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY cli.mjs mcp.mjs mcp-http.mjs portal-identity.mjs /opt/gscm-rfq/
+COPY start-http-container.sh /opt/gscm-rfq/start-http-container.sh
+RUN chmod 0644 /opt/gscm-rfq/chrome-smoke.mjs
+USER node
+ENTRYPOINT ["/bin/sh", "/opt/gscm-rfq/start-http-container.sh"]
+CMD ["cli.mjs", "personal-mcp-http"]

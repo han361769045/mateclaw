@@ -4,7 +4,7 @@ const portal = 'https://gscm.foxconn.com';
 const api = 'https://scapi.foxconn.com';
 const listRoute = '/sale/inquiry/list';
 const detailRoute = '/sale/inquiry/detail';
-const detailEndpoint = '/mmcloud-rfq/bid/info/inquiry/detail';
+export const detailEndpoint = '/mmcloud-rfq/bid/info/inquiry/detail';
 const failed = status => ({ status, materials: [], attachments: [] });
 
 function portalRoute(raw, origin) {
@@ -12,6 +12,11 @@ function portalRoute(raw, origin) {
   if (url?.origin !== origin || !/^\/origin\/?$/u.test(url.pathname)) return {};
   const [path, query = ''] = url.hash.slice(1).split('?');
   return { path, id: new URLSearchParams(query).get('id') };
+}
+
+export function onInquiryDetail(url, origin) {
+  const { path, id } = portalRoute(url, origin);
+  return path === detailRoute && Boolean(id);
 }
 
 // This is the inquiry-number link, distinct from the row's bidding action buttons.
@@ -188,19 +193,4 @@ export async function readInquiryDetail(page, sourceNumber, { portalOrigin = por
     page.off('request',onRequest);
     page.off('response',onResponse);
   }
-}
-
-// Restore the polling surface only while the same read-only inquiry is still open.
-export async function returnToInquiryList(page, sourceNumber, portalOrigin) {
-  const {path, id} = portalRoute(page.url(), portalOrigin);
-  if (path !== detailRoute || !id) return;
-  const verified = await page.waitForFunction(existingDetail, {sourceNumber, internalNumber: id},
-    {timeout:4000}).catch(() => null);
-  if (!verified) return;
-  await verified.dispose();
-  await page.evaluate(({from, to, origin, id}) => {
-    const [path, query] = location.hash.slice(1).split('?');
-    if (location.origin === origin && path === from && new URLSearchParams(query).get('id') === id &&
-        !document.activeElement?.matches('input,textarea,select,[contenteditable="true"]')) location.hash = to;
-  }, {from: detailRoute, to: listRoute, origin: portalOrigin, id});
 }

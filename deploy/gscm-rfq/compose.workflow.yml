@@ -1,0 +1,39 @@
+services:
+  gscm-workflow:
+    image: gscm-workflow:0.1.1
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 50s
+    security_opt: ['no-new-privileges:true']
+    cap_drop: [ALL]
+    env_file: ./workflow.env
+    environment:
+      GSCM_WORKFLOW_HOST: 0.0.0.0
+      GSCM_WORKFLOW_DB: /var/lib/gscm-workflow/workflow.sqlite
+      GSCM_PREFERENCES_DIR: /var/lib/gscm-preferences
+      GSCM_WORKFLOW_CONFIG: /etc/gscm-workflow/workflow.json
+      GSCM_WORKFLOW_ASSETS: /etc/gscm-workflow/assets
+      GSCM_PUBLIC_KEY_FILE: /etc/mateclaw-public.pem
+    volumes:
+      - workflow-data:/var/lib/gscm-workflow
+      - preferences:/var/lib/gscm-preferences
+      - ./workflow-config:/etc/gscm-workflow:ro
+      - ./mateclaw-public.pem:/etc/mateclaw-public.pem:ro
+    ports:
+      - '127.0.0.1:${GSCM_FILES_PORT:-18767}:8771'
+    healthcheck:
+      test: [CMD, node, -e, "Promise.all([fetch('http://127.0.0.1:8770/mcp'),fetch('http://127.0.0.1:8771/gscm-files/')]).then(r=>{if(r[0].status!==401||r[1].status!==200)process.exitCode=1}).catch(()=>{process.exitCode=1})"]
+      interval: 20s
+      timeout: 5s
+    networks:
+      - mateclaw
+
+volumes:
+  workflow-data:
+  preferences:
+    name: ${GSCM_PREFERENCES_VOLUME:-gscm-personal-preferences}
+
+networks:
+  mateclaw:
+    external: true
+    name: ${MATECLAW_DOCKER_NETWORK:?Set the Docker network shared with MateClaw}

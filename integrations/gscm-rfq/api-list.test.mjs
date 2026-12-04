@@ -1,26 +1,50 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { chromium } from 'playwright-core';
-import { publishingWindowEnded, readInquiryApiListing } from './api-list.mjs';
+import { parsePage, readInquiryApiListing, verifyDirectInquiryApi } from './api-list.mjs';
 
 const portal = 'http://portal.invalid';
 const api = 'http://rfq.invalid';
 const list = portal + '/origin/#/sale/inquiry/list';
 const path = '/mmcloud-rfq/bid/info/page';
 
-test('an old publication cutoff cannot silently pass as a current full workflow scan', () => {
-  const filters = new URLSearchParams({publishEndTime:'2026-12-01 00:00:00'}).toString();
-  assert.equal(publishingWindowEnded(filters, Date.parse('2026-11-30T23:59:59+08:00')),false);
-  assert.equal(publishingWindowEnded(filters, Date.parse('2026-12-01T00:00:00+08:00')),true);
-  assert.equal(publishingWindowEnded(''),false);
-});
-
 function record(id) {
   return { sourceBillNo: id, inquiryBillNo: 'NOT_THE_DISPLAY_NUMBER', billNo: 'NOT_THE_DISPLAY_NUMBER',
     inquiryCompanyName: '演练客户', status: -1, inquiryPublishTime: '2026-01-01 09:00:00',
     inquiryEndDate: '2026-01-02 09:00:00', round: 2, roundBidStatus: 0,
-    inquiryPublishUserName: 'PRIVATE_FIELD', productList: ['PRIVATE_FIELD'] };
+    inquiryPublishUserName: '  演练询价人  ', inquiryPublishUser: 'PRIVATE_ACCOUNT', productList: ['PRIVATE_FIELD'] };
 }
+
+test('a missing or unusable inquirer name is omitted even when the portal sends an account ID', () => {
+  const records = [undefined, null, ' ', 123, '名'.repeat(241)].map((name, index) =>
+    ({ ...record('RFQ-' + index), inquiryPublishUserName: name }));
+  const requested = { current: 1, size: 10 };
+  const result = parsePage({ code: 200, success: true,
+    data: { ...requested, total: records.length, pages: 1, records } }, requested);
+  assert.equal(result.status, 'OK');
+  assert.equal(result.rows.length, records.length);
+  assert.ok(result.rows.every(row => !Object.hasOwn(row, 'inquirer') && !Object.hasOwn(row, 'inquiryPublishUser')));
+});
+
+test('direct inquiry probe uses a supplied token without a browser, cookies or redirects', async () => {
+  const accessToken = 'simulated-access-token';
+  const result = await verifyDirectInquiryApi({ accessToken, request: async (url, options) => {
+    assert.equal(url.href, 'https://scapi.foxconn.com/mmcloud-rfq/bid/info/page?current=1&size=10');
+    assert.equal(options.method, 'GET');
+    assert.equal(options.redirect, 'error');
+    assert.deepEqual(options.headers, { Accept: 'application/json', Authorization: `Bearer ${accessToken}` });
+    return Response.json({ code: 200, success: true, data: {
+      records: [record('MOCK-RFQ')], total: 1, pages: 1, current: 1, size: 10,
+    } });
+  } });
+  assert.deepEqual(result, { status: 'OK', current: 1, size: 10, total: 1, rowCount: 1 });
+  for (const [httpStatus, status] of [[401, 'LOGIN_REQUIRED'], [403, 'FORBIDDEN'], [302, 'UNAVAILABLE']]) {
+    assert.deepEqual(await verifyDirectInquiryApi({ accessToken,
+      request: async () => new Response(null, { status: httpStatus }),
+    }), { status });
+  }
+  await assert.rejects(verifyDirectInquiryApi({ accessToken, tokenHeader: 'Cookie' }), /API 授权头配置无效/);
+});
 
 test('read structured results from fresh portal GET requests only', async t => {
   const browser = await chromium.launch({ channel: 'chrome', headless: true });
@@ -88,7 +112,7 @@ test('read structured results from fresh portal GET requests only', async t => {
     assert.equal(result.source, 'portal-api');
     assert.equal(result.total, 57);
     assert.deepEqual(result.rows.map(r => r.inquiryNumber), ids);
-    assert.deepEqual(result.rows[0], { inquiryNumber: 'RFQ-1', customer: '演练客户', status: '待报价',
+    assert.deepEqual(result.rows[0], { inquiryNumber: 'RFQ-1', customer: '演练客户', inquirer: '演练询价人', status: '待报价',
       publishedAt: '2026-01-01 09:00:00', deadline: '2026-01-02 09:00:00', round: '第2轮', roundStatus: '未报价' });
   });
 
@@ -109,7 +133,7 @@ test('read structured results from fresh portal GET requests only', async t => {
     assert.equal(data.total, 0);
   });
 
-  await t.test('a workflow scans beyond the interactive cap and can stop on the exact target page', async t => {
+  await t.test('an exact inquiry lookup can scan beyond five pages and stop on the matching page', async t => {
     const groups = Array.from({length:7}, (_, n) => ['RFQ-' + (n + 1)]);
     const {read, queries} = await fixture(t, {groups});
     assert.equal((await read({fullScan:true})).coverage, 'all');

@@ -1,0 +1,6 @@
+*
+!cli.mjs
+!mcp.mjs
+!mcp-http.mjs
+!portal-identity.mjs
+!start-http-container.sh

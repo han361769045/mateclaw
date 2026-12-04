@@ -1,0 +1,42 @@
+services:
+  gscm-adapter:
+    image: gscm-adapter:0.6.0-http
+    build:
+      context: .
+      dockerfile: Dockerfile.http
+    restart: unless-stopped
+    init: true
+    stop_grace_period: 30s
+    shm_size: 256m
+    env_file: ./sales.env
+    environment:
+      GSCM_HTTP_HOST: 0.0.0.0
+      GSCM_HTTP_PORT: '8765'
+      GSCM_PROFILE_DIR: /var/lib/gscm-adapter
+      GSCM_PUBLIC_KEY_FILE: /etc/gscm/mateclaw-public.pem
+      TINI_KILL_PROCESS_GROUP: '1'
+    volumes:
+      - profile:/var/lib/gscm-adapter
+      - type: bind
+        source: ./mateclaw-public.pem
+        target: /etc/gscm/mateclaw-public.pem
+        read_only: true
+        bind:
+          create_host_path: false
+    ports:
+      - '127.0.0.1:${GSCM_LOGIN_PORT:-15900}:5900'
+    healthcheck:
+      test: [CMD, node, -e, "fetch('http://127.0.0.1:8765/mcp',{signal:AbortSignal.timeout(2000)}).then(r=>{if(r.status!==401) process.exitCode=1}).catch(()=>{process.exitCode=1})"]
+      interval: 20s
+      timeout: 5s
+      start_period: 10s
+    networks:
+      - mateclaw
+
+volumes:
+  profile:
+
+networks:
+  mateclaw:
+    external: true
+    name: ${MATECLAW_DOCKER_NETWORK:?Set the network shared with the MateClaw server}

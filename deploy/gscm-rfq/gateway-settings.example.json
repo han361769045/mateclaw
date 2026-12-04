@@ -1,0 +1,10 @@
+{
+  "loginOrigin": "https://gscm-login.example.com",
+  "mateclawNetwork": "mateclaw_mateclaw-net",
+  "audience": "gscm-rfq-sales",
+  "gatewaySecret": "replace_with_the_existing_mcp_http_secret",
+  "sales": [
+    { "owner": "100001", "tenantId": "10001", "id": "300001" },
+    { "owner": "100002", "tenantId": "10001", "id": "300002" }
+  ]
+}

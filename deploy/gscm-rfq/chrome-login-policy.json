@@ -1,0 +1,13 @@
+{
+  "URLBlocklist": ["*"],
+  "URLAllowlist": ["about:blank", "chrome://newtab", "chrome://new-tab-page",
+    "https://gscm.foxconn.com", "https://scapi.foxconn.com", "https://sso.foxconn.com"],
+  "DefaultFileSystemReadGuardSetting": 2,
+  "DefaultFileSystemWriteGuardSetting": 2,
+  "DownloadRestrictions": 3,
+  "PasswordManagerEnabled": false,
+  "IncognitoModeAvailability": 1,
+  "BrowserGuestModeEnabled": false,
+  "BrowserAddPersonEnabled": false,
+  "ExtensionInstallBlocklist": ["*"]
+}

@@ -3,13 +3,32 @@ import { once } from 'node:events';
 import { createServer } from 'node:net';
 import { createInterface } from 'node:readline';
 import test from 'node:test';
-import { notifyLoginByEmail } from './mail-notify.mjs';
+import { notifyLoginByEmail, notifyPersonalLoginByEmail } from './mail-notify.mjs';
 
 const settings = {
   GSCM_SMTP_HOST: 'mail.fixture.invalid',
   GSCM_MAIL_FROM: 'portal@fixture.invalid',
   GSCM_MAIL_TO: 'sales+shift@fixture.invalid',
 };
+
+test('personal reminders only use the explicit personal recipient', async () => {
+  const disabled = await notifyPersonalLoginByEmail({
+    env: settings, createTransport: () => assert.fail('must not fall back to the shared mailbox'),
+  });
+  assert.deepEqual(disabled, { status: 'NOT_CONFIGURED' });
+  const to = 'seller@fixture.invalid';
+  const sent = await notifyPersonalLoginByEmail({
+    env: { ...settings, GSCM_PERSONAL_MAIL_TO: to },
+    createTransport: () => ({ sendMail(message) {
+      assert.equal(message.to, to);
+      assert.deepEqual(message.envelope.to, [to]);
+      assert.equal(message.subject, '你的 GSCM 账号需要重新验证');
+      assert.match(message.text, /你的专用工作站/);
+      return { accepted: [to], rejected: [] };
+    } }),
+  });
+  assert.deepEqual(sent, { status: 'SENT' });
+});
 
 test('sends only the fixed login notice to one configured group using TLS', async () => {
   for (const port of [undefined, '465', '2525']) {

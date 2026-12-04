@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- GSCM browser bindings use the portal login account across tenants. Sales can save a default tenant for sign-in or choose one for a single authorization. New quote drafts distinguish identical inquiry numbers from different tenants.
+- GSCM authorization and approved file links keep the original chat open.
+- The independent GSCM workflow stores personal inquiry filters and display preferences, supports sales pricing and named buyer handoffs, and generates approved stamped Excel and PDF quotations from one revision.
+
+- GSCM inquiry lists include the inquirer’s display name when the portal supplies it.
+- The GSCM Adapter closes the login tab after verification when the browser allows it, including after confirming a first-time account binding.
+- GSCM web authorization opens Vendor Quotation automatically from recognized signed-in portal pages after verification.
+- The browser-based GSCM Adapter selects Simplified Chinese on login, locates Vendor Quotation from verified portal pages, and applies chat filters to the portal’s native search and pagination.
+- Added an independently testable GSCM Adapter API mode with OAuth code exchange, encrypted token refresh, publication-date ordering, inquiry filters, and material details.
+- GSCM Adapter 0.8.7 returns from an inquiry detail to Vendor Quotation in the same browser tab and runs a fresh list query.
+- GSCM Adapter 0.8.6 keeps the current login open when the user asks to link an account, checks the portal again before replying, and lets the original browser recover a disconnected view.
+- GSCM Adapter 0.8.5 lets sales staff link their own GSCM account on first login. The confirmation link works only in the original login browser, and the Adapter keeps each user's inquiry session separate.
 - Removed the fork’s integrated GSCM RFQ workbench, server endpoints, and schema migrations. The separate GSCM Adapter provides read-only inquiry tools through the existing MCP integration.
 - GSCM adapter 0.4.0 adds a workstation command to open an inquiry by its customer-facing number, read its material lines and download available customer attachments with their line references.
 

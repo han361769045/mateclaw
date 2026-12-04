@@ -1,0 +1,32 @@
+{
+  "chatOrigin": "https://nervax-claw.maxnerva.cloud",
+  "actors": [
+    { "id": "10001", "name": "销售示例", "role": "sales", "canStamp": false },
+    { "id": "10002", "name": "采购示例", "role": "buyer", "email": "buyer@example.invalid" }
+  ],
+  "templates": {
+    "sales": {
+      "version": "sales-v1",
+      "file": "sales.xlsx",
+      "row": 6,
+      "fields": { "inquiryNumber": "B2", "round": "D2", "customer": "B3", "revision": "D3" },
+      "columns": { "line": "A", "code": "B", "name": "C", "spec": "D", "quantity": "E", "unit": "F", "unitPrice": "G", "currency": "H", "taxRate": "I", "taxBasis": "J", "notes": "K" }
+    },
+    "supplier": {
+      "version": "supplier-v1",
+      "file": "supplier.xlsx",
+      "row": 6,
+      "fields": { "inquiryNumber": "B2", "round": "D2", "revision": "D3" },
+      "columns": { "line": "A", "code": "B", "name": "C", "spec": "D", "quantity": "E", "unit": "F", "unitPrice": "G", "currency": "H", "taxRate": "I", "taxBasis": "J", "notes": "K" }
+    },
+    "official": {
+      "version": "official-v1",
+      "file": "official.xlsx",
+      "row": 20,
+      "fields": { "id": "B5", "revision": "E5", "date": "G5", "inquiryNumber": "B6", "round": "E6", "customer": "B8", "contact": "B9", "delivery": "B11", "paymentTerms": "B12", "validity": "B13", "currency": "G13", "totalNet": "J21", "totalTax": "J22", "totalGross": "J23", "notes": "B25", "quoteBy": "B26" },
+      "columns": { "line": "A", "code": "B", "name": "C", "spec": "D", "quantity": "E", "unit": "F", "unitPrice": "G", "taxRate": "H", "net": "I", "tax": "J", "gross": "K", "taxBasis": "L" },
+      "print": { "start": "A1", "end": "L34", "repeat": "19:19" },
+      "seal": { "file": "approved-seal.png", "cell": "H26", "width": 110, "height": 110 }
+    }
+  }
+}

@@ -499,8 +499,22 @@ const purifyConfig = {
 // protected and only load with `referrer-policy: no-referrer`. An
 // afterSanitizeAttributes hook re-applies them with fixed, safe values —
 // attributes set inside this hook are NOT re-validated, so this is the
-// canonical DOMPurify pattern. Scoped strictly to product-card nodes so no
-// other rendered markdown changes behaviour.
+// canonical DOMPurify pattern. Also restore external opening for the exact
+// configured GSCM authorization endpoints so the original chat remains available.
+const gscmLoginOrigin = import.meta.env.VITE_GSCM_LOGIN_ORIGIN || 'https://gscm-adapter.maxnerva.cloud'
+
+function isGscmAdapterLink(href: string | null): boolean {
+  if (!href?.startsWith('https://')) return false
+  try {
+    const url = new URL(href)
+    return url.origin === gscmLoginOrigin && ['/gscm-login/', '/gscm-files/'].includes(url.pathname)
+      && !url.username && !url.password && !url.search
+      && (url.pathname === '/gscm-login/' && !url.hash || /^#[A-Za-z0-9_-]{43}$/.test(url.hash))
+  } catch {
+    return false
+  }
+}
+
 let productCardHookRegistered = false
 function ensureProductCardHook(): void {
   if (productCardHookRegistered) return
@@ -508,7 +522,7 @@ function ensureProductCardHook(): void {
   DOMPurify.addHook('afterSanitizeAttributes', (node: Element) => {
     if (!node || typeof node.tagName !== 'string') return
     const tag = node.tagName.toLowerCase()
-    if (tag === 'a' && node.classList?.contains('product-card')) {
+    if (tag === 'a' && (node.classList?.contains('product-card') || isGscmAdapterLink(node.getAttribute('href')))) {
       node.setAttribute('target', '_blank')
       node.setAttribute('rel', 'noopener noreferrer')
     } else if (tag === 'img' && typeof node.closest === 'function' && node.closest('.product-cards')) {
@@ -528,15 +542,6 @@ ensureProductCardHook()
 // cost of marked + highlight.js + DOMPurify is non-trivial for long messages.
 const RENDER_CACHE = new Map<string, string>()
 const RENDER_CACHE_CAP = 200
-
-function cacheKey(text: string, wikilink: WikilinkMode): string {
-  // Compact key — collisions on the order of 10^-6 in single-conversation
-  // scope, and a false hit only causes a "stale" render of unchanged content
-  // (no security implication since cached values are sanitized HTML).
-  // The wikilink mode is part of the key so a 'none' caller cannot read back
-  // a 'legacy'-substituted cached entry of the same source.
-  return `${wikilink}:${text.length}:${text.slice(0, 40)}:${text.slice(-40)}`
-}
 
 // ---------------------------------------------------------------------------
 // Public API
@@ -651,14 +656,12 @@ export function useMarkdownRenderer() {
     if (!content) return ''
     const wikilink: WikilinkMode = opts?.wikilink ?? 'legacy'
     const streaming = opts?.streaming ?? false
-    const k = cacheKey(content, wikilink)
-    // Streaming renders bypass the cache entirely: their length-based keys
-    // collide with the final full-fidelity render of the same text, and a
-    // streaming entry (no auto-highlight) must never be served as the final
-    // result.
+    // A one-time authorization link can differ only in the middle of a message.
+    const k = content.length <= 64 * 1024 ? `${wikilink}:${content}` : null
+    // Streaming skips full highlighting, so cache only completed renders.
     if (!streaming) {
-      const cached = RENDER_CACHE.get(k)
-      if (cached !== undefined) {
+      const cached = k === null ? undefined : RENDER_CACHE.get(k)
+      if (k !== null && cached !== undefined) {
         // Refresh LRU position — re-insert at the tail.
         RENDER_CACHE.delete(k)
         RENDER_CACHE.set(k, cached)
@@ -711,11 +714,13 @@ export function useMarkdownRenderer() {
     }
 
     // Evict oldest entry when at capacity (Map preserves insertion order).
-    if (RENDER_CACHE.size >= RENDER_CACHE_CAP) {
-      const oldestKey = RENDER_CACHE.keys().next().value
-      if (oldestKey !== undefined) RENDER_CACHE.delete(oldestKey)
+    if (k !== null) {
+      if (RENDER_CACHE.size >= RENDER_CACHE_CAP) {
+        const oldestKey = RENDER_CACHE.keys().next().value
+        if (oldestKey !== undefined) RENDER_CACHE.delete(oldestKey)
+      }
+      RENDER_CACHE.set(k, result)
     }
-    RENDER_CACHE.set(k, result)
     return result
   }
 

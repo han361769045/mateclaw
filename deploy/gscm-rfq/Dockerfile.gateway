@@ -1,0 +1,8 @@
+ARG GSCM_BASE_IMAGE=gscm-adapter:0.6.0-http
+FROM ${GSCM_BASE_IMAGE}
+
+USER root
+ADD gscm-rfq-adapter-0.7.0.tgz /opt/gscm-production/
+COPY chrome-login-policy.json /etc/opt/chrome/policies/managed/gscm-login.json
+WORKDIR /opt/gscm-production/gscm-rfq
+USER node

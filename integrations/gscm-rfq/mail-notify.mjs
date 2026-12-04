@@ -1,8 +1,8 @@
 import { isIP } from 'node:net';
 import nodemailer from 'nodemailer';
 
-const subject = 'GSCM 共享账号需要重新验证';
-const text = '请一位销售同事在 MateClaw 中对数字员工说“打开 GSCM 登录页”，在适配器所在工作站按门户提示完成验证，然后重新查询客户询价单。';
+const sharedSubject = 'GSCM 共享账号需要重新验证';
+const sharedText = '请一位销售同事在 MateClaw 中对数字员工说“打开 GSCM 登录页”，在适配器所在工作站按门户提示完成验证，然后重新查询客户询价单。';
 
 function hostname(value) {
   if (isIP(value)) return true;
@@ -33,7 +33,9 @@ function smtpRefused(error) {
     error.responseCode >= 400 && error.responseCode < 600;
 }
 
-export async function notifyLoginByEmail({ env = process.env, createTransport = nodemailer.createTransport } = {}) {
+export async function notifyLoginByEmail({
+  env = process.env, createTransport = nodemailer.createTransport, subject = sharedSubject, text = sharedText,
+} = {}) {
   const fields = ['GSCM_SMTP_HOST', 'GSCM_SMTP_PORT', 'GSCM_SMTP_USER', 'GSCM_SMTP_PASS', 'GSCM_MAIL_FROM', 'GSCM_MAIL_TO'];
   const values = fields.map((field) => env[field] ?? '');
   if (values.every((s) => typeof s === 'string' && !s.trim())) return { status: 'NOT_CONFIGURED' };
@@ -72,4 +74,15 @@ export async function notifyLoginByEmail({ env = process.env, createTransport = 
     // An accepted message stays accepted even if the socket is already closed.
     try { await transport?.close?.(); } catch { /* No SMTP details go to the log. */ }
   }
+}
+
+export async function notifyPersonalLoginByEmail({ env = process.env, createTransport } = {}) {
+  const to = env.GSCM_PERSONAL_MAIL_TO;
+  if (!to) return { status: 'NOT_CONFIGURED' };
+  return notifyLoginByEmail({
+    env: { ...env, GSCM_MAIL_TO: to },
+    createTransport,
+    subject: '你的 GSCM 账号需要重新验证',
+    text: '请在 MateClaw 中对销售助理说“打开 GSCM 登录页”，在你的专用工作站按官方门户提示完成验证，再查询询价单。',
+  });
 }
